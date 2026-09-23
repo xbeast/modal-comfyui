@@ -324,7 +324,7 @@ extra_file_path = Path(__file__).parent / "extra_model_paths.yaml"
 if extra_file_path.exists():
     image = image.add_local_file(
         extra_file_path, 
-        str(COMFYUI_ROOT / "extra_model_paths.yaml"), 
+        (COMFYUI_ROOT / "extra_model_paths.yaml").as_posix(), 
         copy=True
     )
 else:
@@ -363,7 +363,7 @@ def install_ext_plugin(image: modal.Image, plugin: dict) -> modal.Image:
     packages). User-supplied values are shell-quoted before use.
     """
     # TODO: Do these with mounted volume (ie. within image.run_function) so we can install plugins on volume, but venv might also need to be in volume.
-    nodes_dir = str(COMFYUI_ROOT / "custom_nodes")
+    nodes_dir = (COMFYUI_ROOT / "custom_nodes").as_posix()
     url = plugin["url"]
     name = url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
     work_dir = f"{nodes_dir}/{shlex.quote(name)}"
@@ -457,7 +457,7 @@ image = (
 image = image.run_commands(["yolo settings sync=False", "uv pip show torch"])
 
 # Testing for vulnerability on custom nodes
-nodes_dir = str(COMFYUI_ROOT / "custom_nodes")
+nodes_dir = (COMFYUI_ROOT / "custom_nodes").as_posix()
 image = image.run_commands(
     f"python -m venv /tmp/temp_venv && "
     f"/tmp/temp_venv/bin/pip install bandit[toml] && "
