@@ -1,0 +1,63 @@
+models = [
+    # --- Qwen-Image 2.1 (existing) ---
+    {"repo_id": "Comfy-Org/Qwen-Image-2.1", "filename": "diffusion_models/qwen_image_2.1_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/Qwen-Image-2.1", "filename": "text_encoders/qwen3vl_8b_int8_convrot.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/Qwen-Image-2.1", "filename": "vae/qwen_image_2.1_vae_bf16.safetensors", "model_dir": "vae"},
+
+    # --- Krea 2: diffusion model ---
+    {"repo_id": "Kutches/Kr3a", "filename": "krea2_raw_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
+
+    # --- Krea 2: text encoders ---
+    {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_4b_fp8_scaled.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_4b_bf16.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/PixelDiT", "filename": "text_encoders/gemma_2_2b_it_elm_bf16.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "alienmafio/my-krea2-loras", "filename": "qwen3VL4BAbliteratedComfyui_v10.safetensors", "model_dir": "text_encoders"},
+
+    # --- Krea 2: VAEs ---
+    {"repo_id": "Comfy-Org/Qwen-Image_ComfyUI", "filename": "split_files/vae/qwen_image_vae.safetensors", "model_dir": "vae"},
+    {"repo_id": "Kijai/WanVideo_comfy", "filename": "Wan2_1_VAE_fp32.safetensors", "model_dir": "vae"},
+
+    # --- Krea 2: LoRAs (other repos) ---
+    {"repo_id": "Comfy-Org/Krea-2", "filename": "loras/krea2_turbo_lora_rank_64_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "reverentelusarca/krea2-detail-enhancer-edit-lora", "filename": "krea-detail-enhancer-exp.safetensors", "model_dir": "loras"},
+]
+
+# --- Krea 2: LoRAs (alienmafio/my-krea2-loras) ---
+_alienmafio_loras = [
+    "my_lora_amf01_final.safetensors",
+    "my_lora_prat01_000005000.safetensors",
+    "ultra_real_krea2_v1.safetensors",
+    "krea2filterbypass.safetensors",
+    "MysticXXX_KREA2_v1.safetensors",
+    "PussyHM_krea2_epoch10.safetensors",
+    "MysticXXX_KREA2_v2_stripped.safetensors",
+    "RealisticSnapshotKrea2.safetensors",
+    "bloomgirls-ultrarealism-krea2_4k.safetensors",
+    "inline-skin-lora-krea-2-raw.safetensors",
+    "krea-smartphone-photo-slider.safetensors",
+    "realism_engine_krea2_v2.safetensors",
+]
+models += [
+    {"repo_id": "alienmafio/my-krea2-loras", "filename": f, "model_dir": "loras"}
+    for f in _alienmafio_loras
+]
+
+# --- CivitAI (token from custom-secret) ---
+models_ext = [
+    {"url": "https://civitai.red/api/download/models/3187539?fileId=3068237",
+     "filename": "FinePorn_v4_TURBO.safetensors", "model_dir": "diffusion_models"},
+    {"url": "https://civitai.com/api/download/models/3178129?fileId=3058984",
+     "filename": "Realism_by_Stable_Yogi_Krea2.safetensors", "model_dir": "diffusion_models"},
+]
+
+# --- MiniMax H3 (native stack) ---
+models += [
+    {"repo_id": "FastVideo/FastVideo-FastH3-Comfy", "filename": "diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_video_vae_fp16.safetensors", "model_dir": "vae"},
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_audio_vae_fp32.safetensors", "model_dir": "vae"},
+    {"repo_id": "Kijai/MiniMax-H3-experimental", "filename": "minimax_h3_video_vae_int8_convrot.safetensors", "model_dir": "vae"},
+    {"repo_id": "Kijai/MiniMax-H3-TAE", "filename": "vae_approx/taeh3.safetensors", "model_dir": "vae_approx"},
+    {"repo_id": "fal/MiniMax-H3-Realism-People-LoRA", "filename": "h3-realism-people-t2v-i2v-r2v.safetensors", "model_dir": "loras"},
+    {"repo_id": "prithivMLmods/MiniMax-H3-Facial-Realism-CloseUp", "filename": "minimax-h3-facial-realism-closeup-cp2000.safetensors", "model_dir": "loras"},
+]

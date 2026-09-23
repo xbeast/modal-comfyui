@@ -364,7 +364,6 @@ def install_ext_plugin(image: modal.Image, plugin: dict) -> modal.Image:
     """
     # TODO: Do these with mounted volume (ie. within image.run_function) so we can install plugins on volume, but venv might also need to be in volume.
     nodes_dir = str(COMFYUI_ROOT / "custom_nodes")
-    Path(nodes_dir).mkdir(parents=True, exist_ok=True)
     url = plugin["url"]
     name = url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
     work_dir = f"{nodes_dir}/{shlex.quote(name)}"
@@ -372,7 +371,7 @@ def install_ext_plugin(image: modal.Image, plugin: dict) -> modal.Image:
     branch = plugin.get("branch", "").strip()
     branch_opt = f"--branch {shlex.quote(branch)} " if branch else ""
     image = image.run_commands(
-        f"cd {nodes_dir} && git clone --recurse-submodules --single-branch "
+        f"mkdir -p {nodes_dir} && cd {nodes_dir} && git clone --recurse-submodules --single-branch "
         f"{branch_opt}{shlex.quote(url)}"
     )
 

@@ -10,8 +10,6 @@ wheels/
 .venv
 
 # Models and Custom nodes
-models.py
-plugins.py
 
 # Workflow
 workflow_api.json
