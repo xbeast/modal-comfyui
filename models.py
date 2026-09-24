@@ -61,3 +61,9 @@ models += [
     {"repo_id": "fal/MiniMax-H3-Realism-People-LoRA", "filename": "h3-realism-people-t2v-i2v-r2v.safetensors", "model_dir": "loras"},
     {"repo_id": "prithivMLmods/MiniMax-H3-Facial-Realism-CloseUp", "filename": "minimax-h3-facial-realism-closeup-cp2000.safetensors", "model_dir": "loras"},
 ]
+
+# --- CivitAI LoRA ---
+models_ext += [
+    {"url": "https://civitai.red/api/download/models/3351951?fileId=3239181",
+     "filename": "qwenimage_special.safetensors", "model_dir": "loras"},
+]
