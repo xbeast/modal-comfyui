@@ -67,3 +67,10 @@ models_ext += [
     {"url": "https://civitai.red/api/download/models/3351951?fileId=3239181",
      "filename": "qwenimage_special.safetensors", "model_dir": "loras"},
 ]
+
+
+# --- CivitAI LoRA ---
+models_ext += [
+    {"url": "https://civitai.red/api/download/models/3306139?fileId=3191174",
+     "filename": "minimax_h3_real_movements.safetensors", "model_dir": "loras"},
+]
