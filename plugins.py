@@ -27,6 +27,7 @@ comfy_plugins_ext = [
 
     # MiniMax H3
     {"url": "https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod.git"},
+    {"url": "https://github.com/FranckyB/ComfyUI-H3RefModPicker.git"},
     {"url": "https://github.com/shuaixn/ComfyUI-MiniMaxH3DualClockSampler.git"},
     {"url": "https://github.com/GACLove/ComfyUI-VFI.git"},
     {"url": "https://github.com/obvpm/comfyui-obvpm.git"},
