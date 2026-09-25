@@ -78,3 +78,27 @@ models_ext += [
 # ALL FILES: malcolmrey/minimaxh3 -> refmods
 models += [
 ]
+
+# refmods (selected)
+models += [
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_aishwaryalekshmi_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_alanahpearce_v1_reflora.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_alanahpearce_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_amalapaul_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_anupamaparameswaran_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_drewbarrymore_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_janvhikapoor_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_kaleycuoco_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_katewinslet_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_kiaraadvani_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_meganfox_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_miakhalifa_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_rashmikamandanna_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_scarlettjohansson_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_shraddhakapoor_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_sreeleela_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_tamannaahbhatia_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_tamannabhatia_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_trishakrishnan_v1_refmod.safetensors", "model_dir": "refmods"},
+    {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_zareenkhan_v1_refmod.safetensors", "model_dir": "refmods"},
+]
