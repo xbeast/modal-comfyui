@@ -144,11 +144,30 @@ def hf_download(
     target_path = target_dir / local_filename
     if target_path.exists() or target_path.is_symlink():
         target_path.unlink()
-    _ = subprocess.run(
-        f"ln -s {model} {target_path}",
-        shell=True,
-        check=True,
-    )
+    import shutil
+    shutil.copy2(model, target_path)
+
+    # MiniMax H3 RefMods must be placed in the exact directory
+    # searched by the installed MiniMaxH3Mod node.
+    if model_dir == "refmods":
+        minimax_mods_dir = Path(
+            "/root/comfy/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3Mod/mods"
+        )
+        minimax_mods_dir.mkdir(parents=True, exist_ok=True)
+
+        minimax_target = minimax_mods_dir / local_filename
+
+        if minimax_target.exists() or minimax_target.is_symlink():
+            minimax_target.unlink()
+
+        shutil.copy2(model, minimax_target)
+
+        print(
+            f"MINIMAX REFMOD INSTALLED: "
+            f"{minimax_target} | exists={minimax_target.exists()} "
+            f"| size={minimax_target.stat().st_size if minimax_target.exists() else 0}"
+        )
+
     print(f"Downloaded {repo_id}/{filename} to {target_path}")
 
 
@@ -1486,6 +1505,33 @@ class ComfyGPU:
         try:
             update_vars_from_env()
             print(f"Additional ComfyUI Arguments: {COMFYGPU_ARGS}")
+
+            # Ensure MiniMax H3 RefMods are available in the exact directory
+            # searched by ComfyUI-MiniMaxH3Mod at runtime.
+            minimax_mods_dir = Path(
+                "/root/comfy/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3Mod/mods"
+            )
+            minimax_mods_dir.mkdir(parents=True, exist_ok=True)
+
+            refmod_name = "minimaxh3_aishwaryalekshmi_v1_refmod.safetensors"
+            refmod_target = minimax_mods_dir / refmod_name
+
+            refmod_matches = list(Path("/cache").rglob(refmod_name))
+
+            if refmod_matches:
+                import shutil
+                shutil.copy2(refmod_matches[0], refmod_target)
+                print(
+                    f"MINIMAX REFMOD RUNTIME COPY: "
+                    f"{refmod_matches[0]} -> {refmod_target} | "
+                    f"exists={refmod_target.exists()} | "
+                    f"size={refmod_target.stat().st_size}"
+                )
+            else:
+                print(
+                    f"MINIMAX REFMOD NOT FOUND IN /cache: {refmod_name}"
+                )
+
             self.proc = subprocess.Popen(
                 f"comfy manager enable-legacy-gui && comfy launch --background -- {COMFYGPU_ARGS} --listen 0.0.0.0 --port {uiport} --enable-cors-header 'http://127.0.0.1:{uiport}' --user-directory {user_dir} --output-directory {output_dir} --input-directory {input_dir} --temp-directory {temp_dir} ", shell=True # --base-directory {base_dir} --extra-model-paths-config {COMFYUI_ROOT}/extra_model_paths.yaml 
             )
