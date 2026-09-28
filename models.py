@@ -102,3 +102,4 @@ models += [
     {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_trishakrishnan_v1_refmod.safetensors", "model_dir": "refmods"},
     {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_zareenkhan_v1_refmod.safetensors", "model_dir": "refmods"},
 ]
+models += [{"repo_id": "Playtime-AI/Minimax_H3-Megan_Fox", "filename": "MM-H3 - Megan Fox v1.1.safetensors", "model_dir": "loras"}]
