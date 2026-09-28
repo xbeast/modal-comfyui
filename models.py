@@ -103,3 +103,7 @@ models += [
     {"repo_id": "malcolmrey/minimaxh3", "filename": "minimaxh3_zareenkhan_v1_refmod.safetensors", "model_dir": "refmods"},
 ]
 models += [{"repo_id": "Playtime-AI/Minimax_H3-Megan_Fox", "filename": "MM-H3 - Megan Fox v1.1.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "Playtime-AI/Minimax_H3-Millie_Bobby_Brown", "filename": "MM-H3 - Millie Bobby Brown.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "Playtime-AI/Minimax_H3-Salma_Hayek", "filename": "MM-H3 - Salma Hayek.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "Playtime-AI/Minimax_H3-Sydney_Sweeney", "filename": "MM-H3 - Sydney Sweeney.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "Playtime-AI/Krea_2-Sofia_Vergara", "filename": "Krea 2 - Sofia Vergara.safetensors", "model_dir": "loras"}]
