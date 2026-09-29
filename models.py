@@ -108,3 +108,4 @@ models += [{"repo_id": "Playtime-AI/Minimax_H3-Salma_Hayek", "filename": "MM-H3 
 models += [{"repo_id": "Playtime-AI/Minimax_H3-Sydney_Sweeney", "filename": "MM-H3 - Sydney Sweeney.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "Playtime-AI/Krea_2-Sofia_Vergara", "filename": "Krea 2 - Sofia Vergara.safetensors", "model_dir": "loras"}]
 models_ext += [{"url": "https://civitai.red/api/download/models/3357315?fileId=3244894", "filename": "qwen2.1WFSNv2.0.safetensors", "model_dir": "loras"}]
+models_ext += [{"url": "https://civitai.red/api/download/models/3362792?fileId=3250615", "filename": "MMH3_dgystyle_side.safetensors", "model_dir": "loras"}]
