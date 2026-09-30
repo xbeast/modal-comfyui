@@ -27,6 +27,8 @@ REPO = "xbeast/modal-comfyui"
 BRANCH = "main"
 GPUS = ["L4", "A10", "L40S", "A100-40GB", "A100-80GB", "RTX-PRO-6000", "H100", "H200", "B200"]
 DEFAULT_GPU = "L40S"
+GPU_VRAM = {"L4": 24, "A10": 24, "L40S": 48, "A100-40GB": 40, "A100-80GB": 80,
+            "RTX-PRO-6000": 96, "H100": 80, "H200": 141, "B200": 180}
 CANVAS = "https://sunil-dasm--modal-comfyui-comfymix-ui.modal.run"
 DASHBOARD = "https://modal.com/apps/sunil-dasm/main/deployed/modal-comfyui"
 
@@ -43,6 +45,7 @@ CSS = """
   --fill: rgba(118,118,128,.12); --blue: #007AFF; --red: #FF3B30;
   --green: #34C759; --orange: #FF9F0A;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06);
+  --menu-bg: #FFFFFF; --menu-text: #1C1C1E;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -51,6 +54,7 @@ CSS = """
     --secondary: #98989F; --tertiary: #636366; --sep: rgba(84,84,88,.55);
     --fill: rgba(118,118,128,.24); --blue: #0A84FF; --red: #FF453A;
     --green: #30D158; --orange: #FFD60A; --shadow: none;
+    --menu-bg: #2C2C2E; --menu-text: #F2F2F7;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -104,6 +108,7 @@ h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02
 select, input[type=text], input[type=url] { font: inherit; color: var(--text); }
 select { width: 100%; appearance: none; -webkit-appearance: none; border: 0; border-radius: 12px;
   padding: 12px 40px 12px 14px; background: var(--fill); min-height: 46px; }
+select option { background: var(--menu-bg); color: var(--menu-text); }
 
 .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 .btn { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer;
@@ -453,7 +458,8 @@ def web():
             tail = f"Could not read models.py: {e}"
 
         gpu_options = "".join(
-            f"<option{' selected' if g == DEFAULT_GPU else ''}>{g}</option>" for g in GPUS
+            f"<option value='{g}'{' selected' if g == DEFAULT_GPU else ''}>{g} ({GPU_VRAM[g]} GB)</option>"
+            for g in GPUS
         )
         note = f"<div class='notice' role='status'>{html.escape(msg)}</div>" if msg else ""
         pending_js = json.dumps(pending if pending in ("deploy", "stop") else "")
