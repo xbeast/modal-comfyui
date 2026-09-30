@@ -38,59 +38,280 @@ GITHUB_REPO_URL = re.compile(
 
 CSS = """
 :root {
-  --paper: #E9EEF1; --panel: #FFFFFF; --ink: #1C2A33; --muted: #5B6B75;
-  --line: #C9D3D9; --go: #2450C8; --stop: #A8321E; --ok: #2E6B3A;
+  --bg: #F2F2F7; --card: rgba(255,255,255,.86); --text: #1C1C1E;
+  --secondary: #6C6C70; --tertiary: #AEAEB2; --sep: rgba(60,60,67,.16);
+  --fill: rgba(118,118,128,.12); --blue: #007AFF; --red: #FF3B30;
+  --green: #34C759; --orange: #FF9F0A;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06);
+  color-scheme: light dark;
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-.sub { color: var(--muted); margin: 0 0 20px; }
-.sub a { color: var(--go); }
-section { background: var(--panel); border: 1px solid var(--line);
-  border-left: 4px solid var(--ink); padding: 16px 18px; margin: 0 0 16px; }
-section.run { border-left-color: var(--go); }
-h2 { font-size: 1.05rem; margin: 0 0 10px; }
-label { display: block; font-weight: 600; font-size: .92rem; margin: 10px 0 4px; }
-.hint { color: var(--muted); font-size: .85rem; font-weight: 400; }
-input[type=text], input[type=url], select { width: 100%; padding: 9px 10px;
-  border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; }
-.row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-.row > * { flex: 1 1 160px; }
-button { margin-top: 12px; padding: 10px 16px; border: 0; font: inherit;
-  font-weight: 600; color: #fff; background: var(--go); cursor: pointer; }
-button.stop { background: var(--stop); }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
-  outline: 3px solid #F2B705; outline-offset: 2px; }
-.msg { padding: 10px 14px; margin: 0 0 16px; background: #FFF6D6;
-  border: 1px solid #E6CF7A; }
-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-td.success { color: var(--ok); font-weight: 600; }
-td.failure, td.cancelled { color: var(--stop); font-weight: 600; }
-pre { background: #F4F7F9; border: 1px solid var(--line); padding: 10px;
-  overflow-x: auto; font-size: .8rem; margin: 0; }
-.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
-.state { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-weight: 600; }
-.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
-.state.running .dot { background: var(--ok); }
-.state.stopped .dot { background: #8A969D; }
-.state.busy .dot { background: #F2B705; animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .state.busy .dot { animation: none; } }
-.buttons { display: flex; gap: 10px; flex-wrap: wrap; }
-.buttons form { margin: 0; }
-button[disabled] { background: #9AA7AF; cursor: not-allowed; }
-.link-btn { background: none; color: var(--go); padding: 0; margin: 8px 0 0;
-  font-weight: 600; text-decoration: underline; }
-#toasts { position: fixed; right: 16px; bottom: 16px; display: flex;
-  flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 32px)); z-index: 10; }
-.toast { background: var(--ink); color: #fff; padding: 12px 14px;
-  border-left: 5px solid var(--ok); box-shadow: 0 6px 18px rgba(28,42,51,.25); }
-.toast.bad { border-left-color: #E4553B; }
-.toast a { color: #CFE0FF; }
-.toast button { margin: 8px 0 0; padding: 4px 10px; background: #33444F; font-size: .85rem; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000; --card: rgba(28,28,30,.9); --text: #F2F2F7;
+    --secondary: #98989F; --tertiary: #636366; --sep: rgba(84,84,88,.55);
+    --fill: rgba(118,118,128,.24); --blue: #0A84FF; --red: #FF453A;
+    --green: #30D158; --orange: #FFD60A; --shadow: none;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); background: var(--bg);
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+        "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+a { color: var(--blue); text-decoration: none; }
+
+.topbar { position: sticky; top: 0; z-index: 5;
+  padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--sep); }
+.topbar-inner { max-width: 680px; margin: 0 auto; display: flex;
+  align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-title { font-weight: 600; font-size: 17px; }
+.chips { display: flex; gap: 8px; }
+.chip { font-size: 15px; font-weight: 500; padding: 6px 12px; border-radius: 999px;
+  background: var(--fill); color: var(--blue); white-space: nowrap; }
+
+main { max-width: 680px; margin: 0 auto;
+  padding: 8px 20px calc(48px + env(safe-area-inset-bottom)); }
+h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em;
+  margin: 18px 4px 16px; }
+
+.card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.notice { padding: 12px 16px; margin: 0 0 20px; border-radius: 14px;
+  background: color-mix(in srgb, var(--blue) 12%, var(--card)); font-size: 15px; }
+
+.hero { padding: 20px; margin-bottom: 28px; }
+.status { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--tertiary);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--tertiary) 22%, transparent); }
+.status.running .dot { background: var(--green);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 22%, transparent); }
+.status.busy .dot { background: var(--orange);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--orange) 25%, transparent);
+  animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(.8); opacity: .6; } }
+.status-caption { font-size: 13px; color: var(--secondary); }
+.status-text { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+
+.field-caption { display: block; font-size: 13px; color: var(--secondary); margin: 0 0 6px 4px; }
+.select-wrap { position: relative; }
+.select-wrap::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px;
+  border-right: 2px solid var(--secondary); border-bottom: 2px solid var(--secondary);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+select, input[type=text], input[type=url] { font: inherit; color: var(--text); }
+select { width: 100%; appearance: none; -webkit-appearance: none; border: 0; border-radius: 12px;
+  padding: 12px 40px 12px 14px; background: var(--fill); min-height: 46px; }
+
+.actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.btn { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer;
+  min-height: 46px; padding: 0 20px; transition: transform .12s ease, opacity .12s ease; }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--blue); color: #fff; flex: 1 1 160px; }
+.btn.destructive { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red);
+  flex: 1 1 160px; }
+.btn.small { min-height: 38px; padding: 0 16px; font-size: 15px; }
+.btn.plain { background: none; color: var(--blue); padding: 0; min-height: 0; margin-top: 14px;
+  font-weight: 500; font-size: 15px; }
+.btn[disabled] { opacity: .4; cursor: default; transform: none; }
+
+.group-title { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; margin: 0 4px 8px; }
+.group { margin-bottom: 8px; overflow: hidden; }
+.group-note { font-size: 13px; color: var(--secondary); margin: 0 16px 28px; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 16px;
+  position: relative; }
+.row + .row::before, .row + .row-footer::before { content: ""; position: absolute; top: 0; left: 16px;
+  right: 0; border-top: .5px solid var(--sep); }
+.row-label { flex: 0 0 76px; font-size: 16px; }
+.row input[type=text], .row input[type=url] { flex: 1; min-width: 0; border: 0; background: none;
+  padding: 10px 0; text-align: right; font-size: 16px; }
+.row input::placeholder { color: var(--tertiary); }
+.row-wide { flex: 1; }
+.row-footer { position: relative; display: flex; justify-content: flex-end; padding: 10px 16px; }
+.row-footer .btn { flex: none; }
+
+.switch { appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px;
+  border-radius: 999px; background: var(--fill); position: relative; cursor: pointer; margin: 0;
+  transition: background .2s ease; }
+.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px;
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+  transition: transform .2s ease; }
+.switch:checked { background: var(--green); }
+.switch:checked::before { transform: translateX(20px); }
+
+.run { color: var(--text); }
+.run-main { flex: 1; min-width: 0; padding: 6px 0; }
+.run-title { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.run-time { font-size: 13px; color: var(--secondary); }
+.badge { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.badge.bad { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.badge.busy { color: var(--orange); background: color-mix(in srgb, var(--orange) 16%, transparent); }
+.badge.idle { color: var(--secondary); background: var(--fill); }
+.chev { color: var(--tertiary); font-size: 22px; line-height: 1; margin-left: 2px; }
+.empty { padding: 14px 16px; color: var(--secondary); font-size: 15px; }
+
+pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 12px; line-height: 1.5;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--secondary); }
+
+#toasts { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 10px;
+  width: min(420px, calc(100vw - 24px)); }
+.toast { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: 0 10px 40px rgba(0,0,0,.18); animation: drop .35s cubic-bezier(.2,.9,.3,1.2); }
+.toast-icon { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid;
+  place-items: center; color: #fff; font-weight: 700; background: var(--green); }
+.toast.bad .toast-icon { background: var(--red); }
+.toast-body { flex: 1; font-size: 15px; }
+.toast-body a { font-weight: 600; }
+.toast-close { border: 0; background: var(--fill); color: var(--secondary); width: 26px; height: 26px;
+  border-radius: 50%; cursor: pointer; font-size: 14px; }
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
+
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 60%, transparent);
+  outline-offset: 2px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .status.busy .dot, .toast { animation: none; }
+  .btn, .switch, .switch::before { transition: none; }
+}
+@media (max-width: 480px) {
+  h1 { font-size: 30px; }
+  .row-label { flex-basis: 64px; }
+}
+"""
+
+PAGE_JS = r"""
+const seen = new Map();
+const pendingSince = Date.now();
+let first = true, timer = null;
+const $ = (id) => document.getElementById(id);
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function toast(text, bad, link) {
+  const t = el('div', 'toast' + (bad ? ' bad' : ''));
+  t.setAttribute('role', 'status');
+  const body = el('div', 'toast-body', text + ' ');
+  if (link) {
+    const a = el('a', '', link.text);
+    a.href = link.href; a.target = '_blank'; a.rel = 'noopener';
+    body.appendChild(a);
+  }
+  const close = el('button', 'toast-close', '\u2715');
+  close.type = 'button'; close.setAttribute('aria-label', 'Dismiss');
+  close.onclick = () => t.remove();
+  t.append(el('div', 'toast-icon', bad ? '!' : '\u2713'), body, close);
+  $('toasts').appendChild(t);
+  if (!bad) setTimeout(() => t.remove(), 20000);
+  if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+    new Notification('ComfyUI', { body: text });
+  }
+}
+
+function announce(run) {
+  const ok = run.conclusion === 'success';
+  if (run.kind === 'deploy') {
+    if (ok) toast('ComfyUI is ready' + (run.gpu ? ' on ' + run.gpu : '') + '.', false,
+                  { href: CANVAS, text: 'Open canvas' });
+    else toast('Deploy ' + (run.conclusion || 'ended') + '.', true, { href: run.url, text: 'Open log' });
+  } else if (run.kind === 'stop') {
+    if (ok) toast('ComfyUI is stopped.', false);
+    else toast('Stop ' + (run.conclusion || 'ended') + '.', true, { href: run.url, text: 'Open log' });
+  }
+}
+
+function badge(r) {
+  if (r.status !== 'completed') return ['busy', r.status === 'queued' ? 'Queued' : 'Running'];
+  if (r.conclusion === 'success') return ['ok', 'Done'];
+  if (r.conclusion === 'failure') return ['bad', 'Failed'];
+  return ['idle', r.conclusion ? r.conclusion[0].toUpperCase() + r.conclusion.slice(1) : 'Ended'];
+}
+
+function when(iso) {
+  const d = new Date(iso);
+  const mins = Math.round((Date.now() - d) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return mins + ' min ago';
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay ? 'Today, ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                 : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function render(s) {
+  let state = s.state;
+  const waiting = pending && state !== 'deploying' && state !== 'stopping'
+                  && Date.now() - pendingSince < 90000;
+  if (waiting) state = pending === 'deploy' ? 'deploying' : 'stopping';
+  if (s.state === 'deploying' || s.state === 'stopping') pending = '';
+
+  const labels = {
+    running: 'Running' + (s.gpu ? ' on ' + s.gpu : ''),
+    stopped: 'Stopped',
+    deploying: 'Deploying' + (s.gpu ? ' on ' + s.gpu : '') + '\u2026',
+    stopping: 'Stopping\u2026',
+    unknown: 'Not deployed yet',
+    error: s.error || 'Status unavailable',
+  };
+  const busy = state === 'deploying' || state === 'stopping';
+  $('state').className = 'status ' + (busy ? 'busy' : state);
+  $('state-text').textContent = labels[state] || state;
+  $('state-caption').textContent = busy ? 'This can take a few minutes' : 'ComfyUI';
+
+  $('deploy-btn').disabled = busy;
+  $('deploy-btn').textContent = state === 'running' ? 'Redeploy' : 'Deploy';
+  $('stop-btn').hidden = state !== 'running';
+
+  const list = $('runs');
+  list.replaceChildren();
+  for (const r of s.runs) {
+    const a = el('a', 'row run');
+    a.href = r.url; a.target = '_blank'; a.rel = 'noopener';
+    const main = el('div', 'run-main');
+    main.append(el('div', 'run-title', r.title), el('div', 'run-time', when(r.created_at)));
+    const [cls, label] = badge(r);
+    a.append(main, el('span', 'badge ' + cls, label), el('span', 'chev', '\u203A'));
+    list.appendChild(a);
+  }
+  if (!s.runs.length) list.appendChild(el('div', 'empty', 'No activity yet.'));
+  return busy;
+}
+
+async function poll() {
+  clearTimeout(timer);
+  let busy = false;
+  try {
+    const r = await fetch('/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const s = await r.json();
+    busy = render(s);
+    for (const run of s.runs) {
+      if (!first && run.status === 'completed' && seen.get(run.id) !== 'completed') announce(run);
+      seen.set(run.id, run.status);
+    }
+    first = false;
+  } catch (e) {
+    $('state-text').textContent = 'Status check failed. Retrying\u2026';
+  }
+  timer = setTimeout(poll, busy || pending ? 8000 : 30000);
+}
+
+if ('Notification' in window && Notification.permission === 'default') {
+  const b = $('notify-btn');
+  b.hidden = false;
+  b.onclick = () => Notification.requestPermission().then(() => { b.hidden = true; });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+if (location.search) history.replaceState(null, '', '/');
+poll();
 """
 
 
@@ -234,193 +455,79 @@ def web():
         gpu_options = "".join(
             f"<option{' selected' if g == DEFAULT_GPU else ''}>{g}</option>" for g in GPUS
         )
-        note = f"<div class='msg' role='status'>{html.escape(msg)}</div>" if msg else ""
+        note = f"<div class='notice' role='status'>{html.escape(msg)}</div>" if msg else ""
         pending_js = json.dumps(pending if pending in ("deploy", "stop") else "")
 
         return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ComfyUI control</title><style>{CSS}</style></head>
-<body><main>
-<h1>ComfyUI control</h1>
-<p class="sub"><a href="{CANVAS}" target="_blank" rel="noopener">Open canvas</a>
- &nbsp;|&nbsp; <a href="{DASHBOARD}" target="_blank" rel="noopener">Modal dashboard</a></p>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ComfyUI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ComfyUI</title><style>{CSS}</style></head>
+<body>
+<header class="topbar"><div class="topbar-inner">
+  <span class="topbar-title">ComfyUI</span>
+  <nav class="chips">
+    <a class="chip" href="{CANVAS}" target="_blank" rel="noopener">Canvas</a>
+    <a class="chip" href="{DASHBOARD}" target="_blank" rel="noopener">Modal</a>
+  </nav>
+</div></header>
+<main>
+<h1>Control</h1>
 {note}
 
-<section class="run">
-  <h2>Run ComfyUI</h2>
-  <p id="state" class="state"><span class="dot"></span><span id="state-text">Checking status</span></p>
+<section class="card hero">
+  <div id="state" class="status"><span class="dot"></span>
+    <div><div id="state-caption" class="status-caption">ComfyUI</div>
+      <div id="state-text" class="status-text">Checking\u2026</div></div></div>
   <form id="deploy-form" method="post" action="/deploy">
-    <label for="gpu">GPU</label>
-    <select id="gpu" name="gpu">{gpu_options}</select>
-    <div class="buttons">
-      <button id="deploy-btn" type="submit">Deploy</button>
+    <label class="field-caption" for="gpu">GPU</label>
+    <div class="select-wrap"><select id="gpu" name="gpu">{gpu_options}</select></div>
+    <div class="actions">
+      <button id="deploy-btn" class="btn primary" type="submit">Deploy</button>
+      <button id="stop-btn" class="btn destructive" type="submit" form="stop-form" hidden>Stop</button>
     </div>
   </form>
   <form id="stop-form" method="post" action="/stop"
-        onsubmit="return confirm('Stop ComfyUI? Running generations will be cut off.')">
-    <button id="stop-btn" type="submit" class="stop" hidden>Stop ComfyUI</button>
-  </form>
-  <button id="notify-btn" type="button" class="link-btn" hidden>Turn on desktop alerts</button>
+        onsubmit="return confirm('Stop ComfyUI? Running generations will be cut off.')"></form>
+  <button id="notify-btn" type="button" class="btn plain" hidden>Turn on notifications</button>
 </section>
 
-<section>
-  <h2>Add LoRA or model</h2>
-  <form method="post" action="/lora">
-    <label for="lurl">Download link
-      <span class="hint">Hugging Face file link, or Civitai /api/download/models/ link</span></label>
-    <input id="lurl" name="url" type="url" required>
-    <div class="row">
-      <div><label for="lname">Name <span class="hint">Civitai only</span></label>
-        <input id="lname" name="name" type="text" placeholder="MMH3_style_v1"></div>
-      <div><label for="lfolder">Folder <span class="hint">inside models/</span></label>
-        <input id="lfolder" name="folder" type="text" value="loras"></div>
-    </div>
-    <button type="submit">Add LoRA</button>
-  </form>
-</section>
+<h2 class="group-title">Add LoRA or model</h2>
+<form class="card group" method="post" action="/lora">
+  <label class="row"><span class="row-label">Link</span>
+    <input name="url" type="url" required placeholder="Hugging Face or Civitai"></label>
+  <label class="row"><span class="row-label">Name</span>
+    <input name="name" type="text" placeholder="Civitai only"></label>
+  <label class="row"><span class="row-label">Folder</span>
+    <input name="folder" type="text" value="loras"></label>
+  <div class="row-footer"><button class="btn primary small" type="submit">Add LoRA</button></div>
+</form>
+<p class="group-note">Hugging Face files keep their own name. Folder is inside models/. Deploy afterwards to load it.</p>
 
-<section>
-  <h2>Add custom node</h2>
-  <form method="post" action="/node">
-    <label for="nurl">GitHub repo link</label>
-    <input id="nurl" name="url" type="url" placeholder="https://github.com/user/Repo" required>
-    <label class="check"><input type="checkbox" name="req" value="1">
-      Install its requirements.txt</label>
-    <button type="submit">Add node</button>
-  </form>
-</section>
+<h2 class="group-title">Add custom node</h2>
+<form class="card group" method="post" action="/node">
+  <label class="row"><span class="row-label">GitHub</span>
+    <input name="url" type="url" required placeholder="github.com/user/Repo"></label>
+  <label class="row"><span class="row-wide">Install requirements.txt</span>
+    <input class="switch" type="checkbox" name="req" value="1"></label>
+  <div class="row-footer"><button class="btn primary small" type="submit">Add node</button></div>
+</form>
+<p class="group-note">New nodes need a full rebuild on the next deploy, about 7 to 10 minutes.</p>
 
-<section>
-  <h2>Recent runs <span class="hint">updates automatically</span></h2>
-  <table><thead><tr><th>Run</th><th>Result</th><th>Started</th><th></th></tr></thead>
-  <tbody id="runs"><tr><td colspan="4">Loading</td></tr></tbody></table>
-</section>
+<h2 class="group-title">Recent activity</h2>
+<div id="runs" class="card group"><div class="empty">Loading\u2026</div></div>
+<p class="group-note">Updates automatically.</p>
 
-<section>
-  <h2>Last lines of models.py</h2>
-  <pre>{html.escape(tail)}</pre>
-</section>
+<h2 class="group-title">Latest in models.py</h2>
+<div class="card"><pre>{html.escape(tail)}</pre></div>
 </main>
 <div id="toasts" aria-live="polite"></div>
-<script>
-const CANVAS = {json.dumps(CANVAS)};
-let pending = {pending_js};
-const pendingSince = Date.now();
-const seen = new Map();
-let first = true, timer = null;
-
-const $ = (id) => document.getElementById(id);
-
-function toast(text, bad, link) {{
-  const t = document.createElement('div');
-  t.className = 'toast' + (bad ? ' bad' : '');
-  t.setAttribute('role', 'status');
-  const p = document.createElement('div');
-  p.textContent = text + ' ';
-  if (link) {{
-    const a = document.createElement('a');
-    a.href = link.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link.text;
-    p.appendChild(a);
-  }}
-  const close = document.createElement('button');
-  close.type = 'button'; close.textContent = 'Dismiss';
-  close.onclick = () => t.remove();
-  t.append(p, close);
-  $('toasts').appendChild(t);
-  if (!bad) setTimeout(() => t.remove(), 30000);
-  if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {{
-    new Notification('ComfyUI control', {{ body: text }});
-  }}
-}}
-
-function announce(run) {{
-  const ok = run.conclusion === 'success';
-  if (run.kind === 'deploy') {{
-    if (ok) toast('ComfyUI is ready' + (run.gpu ? ' on ' + run.gpu : '') + '.', false,
-                  {{ href: CANVAS, text: 'Open canvas' }});
-    else toast('Deploy ' + (run.conclusion || 'ended') + '.', true, {{ href: run.url, text: 'Open log' }});
-  }} else if (run.kind === 'stop') {{
-    if (ok) toast('ComfyUI is stopped.', false);
-    else toast('Stop ' + (run.conclusion || 'ended') + '.', true, {{ href: run.url, text: 'Open log' }});
-  }}
-}}
-
-function render(s) {{
-  let state = s.state;
-  const waiting = pending && state !== 'deploying' && state !== 'stopping'
-                  && Date.now() - pendingSince < 90000;
-  if (waiting) state = pending === 'deploy' ? 'deploying' : 'stopping';
-  if (state === 'deploying' || state === 'stopping') pending = '';
-
-  const labels = {{
-    running: 'Running' + (s.gpu ? ' on ' + s.gpu : ''),
-    stopped: 'Stopped',
-    deploying: 'Deploying' + (s.gpu ? ' on ' + s.gpu : '') + '. This can take a few minutes.',
-    stopping: 'Stopping',
-    unknown: 'No deploy yet',
-    error: s.error || 'Status unavailable',
-  }};
-  const busy = state === 'deploying' || state === 'stopping';
-  const el = $('state');
-  el.className = 'state ' + (busy ? 'busy' : state);
-  $('state-text').textContent = labels[state] || state;
-
-  $('deploy-btn').disabled = busy;
-  $('deploy-btn').textContent = state === 'running' ? 'Redeploy' : 'Deploy';
-  $('stop-btn').hidden = state !== 'running';
-
-  const body = $('runs');
-  body.replaceChildren();
-  for (const r of s.runs) {{
-    const tr = document.createElement('tr');
-    const result = r.status === 'completed' ? r.conclusion : r.status.replace('_', ' ');
-    const cells = [r.title, result, new Date(r.created_at).toLocaleString()];
-    cells.forEach((v, i) => {{
-      const td = document.createElement('td');
-      td.textContent = v;
-      if (i === 1 && r.status === 'completed') td.className = r.conclusion;
-      tr.appendChild(td);
-    }});
-    const td = document.createElement('td');
-    const a = document.createElement('a');
-    a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Log';
-    td.appendChild(a); tr.appendChild(td);
-    body.appendChild(tr);
-  }}
-  if (!s.runs.length) body.innerHTML = '<tr><td colspan="4">No runs yet.</td></tr>';
-  return busy;
-}}
-
-async function poll() {{
-  clearTimeout(timer);
-  let busy = false;
-  try {{
-    const r = await fetch('/status', {{ cache: 'no-store' }});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const s = await r.json();
-    busy = render(s);
-    for (const run of s.runs) {{
-      const prev = seen.get(run.id);
-      if (!first && run.status === 'completed' && prev !== 'completed') announce(run);
-      seen.set(run.id, run.status);
-    }}
-    first = false;
-  }} catch (e) {{
-    $('state-text').textContent = 'Status check failed (' + e.message + '). Retrying.';
-  }}
-  timer = setTimeout(poll, busy || pending ? 8000 : 30000);
-}}
-
-if ('Notification' in window && Notification.permission === 'default') {{
-  const b = $('notify-btn');
-  b.hidden = false;
-  b.onclick = () => Notification.requestPermission().then(() => {{ b.hidden = true; }});
-}}
-document.addEventListener('visibilitychange', () => {{ if (!document.hidden) poll(); }});
-if (location.search) history.replaceState(null, '', '/');
-poll();
-</script>
+<script>const CANVAS = {json.dumps(CANVAS)}; let pending = {pending_js};</script>
+<script>{PAGE_JS}</script>
 </body></html>"""
 
     # ---------- actions ----------
