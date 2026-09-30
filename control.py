@@ -131,7 +131,7 @@ select option { background: var(--menu-bg); color: var(--menu-text); }
   position: relative; }
 .row + .row::before, .row + .row-footer::before { content: ""; position: absolute; top: 0; left: 16px;
   right: 0; border-top: .5px solid var(--sep); }
-.row-label { flex: 0 0 76px; font-size: 16px; }
+.row-label { flex: 0 1 auto; min-width: 76px; max-width: 58%; font-size: 16px; }
 .row input[type=text], .row input[type=url] { flex: 1; min-width: 0; border: 0; background: none;
   padding: 10px 0; text-align: right; font-size: 16px; }
 .row input::placeholder { color: var(--tertiary); }
@@ -187,7 +187,7 @@ pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 12px; line-hei
 }
 @media (max-width: 480px) {
   h1 { font-size: 30px; }
-  .row-label { flex-basis: 64px; }
+  .row-label { min-width: 64px; }
 }
 
 [hidden] { display: none !important; }
@@ -279,6 +279,16 @@ textarea::placeholder { color: var(--tertiary); }
 @keyframes slideR { from { transform: translateX(-28px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .slide-left, .slide-right { animation: none; } }
 main { overflow-x: hidden; }
+.ref-row { gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+.ref-row.off .ref-thumb, .ref-row.off .ref-main { opacity: .45; }
+.ref-thumb { flex: none; width: 48px; height: 48px; border-radius: 10px; overflow: hidden;
+  background: var(--fill); display: grid; place-items: center; }
+.ref-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ref-icon { font-size: 20px; color: var(--secondary); }
+.ref-main { flex: 1; min-width: 0; }
+.ref-label { font-size: 16px; }
+.ref-file { font-size: 13px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ref-row .btn.small { flex: none; margin: 0; }
 """
 
 PAGE_JS = r"""
@@ -377,7 +387,7 @@ function render(s) {
   $('deploy-btn').disabled = busy;
   $('deploy-btn').textContent = state === 'running' ? 'Redeploy' : 'Deploy';
   $('stop-btn').hidden = state !== 'running';
-  if (window.comfyStateSet) window.comfyStateSet(state);
+  if (window.comfyStateSet) window.comfyStateSet(state, s.gpu);
 
   const list = $('runs');
   list.replaceChildren();
@@ -435,10 +445,12 @@ poll();
 CREATE_JS = r"""
 let spec = null, wfName = '', refs = [], watching = null, comfyState = 'unknown';
 const ACTIVE = ['starting', 'waking', 'queued', 'running', 'saving'];
-const STEP_TEXT = { starting: 'Starting', waking: 'Starting GPU', queued: 'Sending to ComfyUI',
+const STEP_TEXT = { starting: 'Starting', waking: 'Starting GPU', queued: 'Preparing',
                     running: 'Generating', saving: 'Saving results' };
 const isVideo = (f) => /\.(mp4|webm|mov|mkv)$/i.test(f);
-window.comfyStateSet = (st) => { comfyState = st; updateGenerate(); };
+let comfyGpu = '';
+const GPU_MEM = { 'L4': 24, 'A10': 24, 'L40S': 48, 'A100-40GB': 40, 'A100-80GB': 80, 'RTX-PRO-6000': 96, 'H100': 80, 'H200': 141, 'B200': 180 };
+window.comfyStateSet = (st, gpu) => { comfyState = st; comfyGpu = gpu || ''; updateGenerate(); };
 
 async function api(path, opts) {
   const r = await fetch(path, Object.assign({ cache: 'no-store' }, opts || {}));
@@ -519,12 +531,73 @@ function loraRowEl(field, r, optionList, container) {
   return row;
 }
 
+
+function refRowEl(f, prev) {
+  const isAudio = f.type === 'audio';
+  let state = Object.assign({ mode: 'keep', id: '', name: '' }, prev || {});
+  const row = el('div', 'row ref-row');
+  const thumb = el('div', 'ref-thumb');
+  const main = el('div', 'ref-main');
+  const title = el('div', 'ref-label', f.label);
+  const sub = el('div', 'ref-file');
+  main.append(title, sub);
+  const pick = el('button', 'btn small secondary', 'Choose');
+  pick.type = 'button';
+  const input = el('input');
+  input.type = 'file'; input.hidden = true;
+  input.accept = isAudio ? 'audio/*,.wav,.mp3,.flac,.ogg,.m4a' : 'image/*';
+  const use = switchEl(state.mode !== 'off');
+  use.setAttribute('aria-label', 'Use ' + f.label);
+
+  function paint() {
+    thumb.replaceChildren();
+    row.classList.toggle('off', state.mode === 'off');
+    if (state.mode === 'upload' && state.id) {
+      if (isAudio) thumb.appendChild(el('span', 'ref-icon', '\u266A'));
+      else { const i = el('img'); i.src = '/input/' + state.id; i.alt = ''; thumb.appendChild(i); }
+      sub.textContent = state.name || state.id;
+    } else {
+      thumb.appendChild(el('span', 'ref-icon', isAudio ? '\u266A' : '\u25A1'));
+      sub.textContent = state.mode === 'off' ? 'Not used' : (f.current ? 'Saved: ' + f.current : 'No file');
+    }
+  }
+  pick.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    sub.textContent = 'Uploading\u2026';
+    const fd = new FormData();
+    fd.append('file', file); fd.append('kind', f.type);
+    try {
+      const r = await api('/upload', { method: 'POST', body: fd });
+      state = { mode: 'upload', id: r.id, name: file.name };
+      use.checked = true;
+    } catch (e) {
+      toast('Upload failed. ' + e.message, true);
+    }
+    input.value = '';
+    paint();
+  };
+  use.onchange = () => {
+    if (!use.checked) state = Object.assign({}, state, { mode: 'off' });
+    else state = Object.assign({}, state, { mode: state.id ? 'upload' : 'keep' });
+    paint();
+  };
+  row.append(thumb, main, pick, use, input);
+  row._get = () => state;
+  paint();
+  return row;
+}
+
 function renderForm(saved) {
   const form = $('create-form');
   form.replaceChildren();
   refs = [];
   const texts = spec.fields.filter(f => f.type === 'textarea');
-  const settings = spec.fields.filter(f => ['text', 'number', 'choice', 'switch', 'seed', 'image'].includes(f.type));
+  const rank = { number: 0, text: 0, switch: 0, seed: 1, choice: 2 };
+  const settings = spec.fields.filter(f => f.type in rank)
+    .map((f, i) => [f, i]).sort((a, b) => (rank[a[0].type] - rank[b[0].type]) || (a[1] - b[1])).map(x => x[0]);
+  const refFields = spec.fields.filter(f => f.type === 'image' || f.type === 'audio');
   const loraFields = spec.fields.filter(f => f.type === 'loras' || f.type === 'lora');
 
   if (texts.length) {
@@ -577,11 +650,23 @@ function renderForm(saved) {
       const r1 = el('label', 'row'); r1.append(el('span', 'row-wide', 'Random seed'), rnd);
       setCard.append(r1, inlineRow(f.label, num));
       refs.push({ key, get: () => ({ random: rnd.checked, value: parseInt(num.value || '0', 10) }) });
-    } else if (f.type === 'image') {
-      setCard.appendChild(el('div', 'row empty', f.label + ': photo inputs are coming in the H3 update.'));
     }
   }
   if (setCard.childElementCount) form.appendChild(setCard);
+
+  if (refFields.length) {
+    form.appendChild(el('h3', 'sub-title', 'References'));
+    const card = el('div', 'card group');
+    for (const f of refFields) {
+      const key = f.node + '.' + f.input;
+      const row = refRowEl(f, saved[key]);
+      card.appendChild(row);
+      refs.push({ key, get: () => row._get() });
+    }
+    form.appendChild(card);
+    form.appendChild(el('p', 'group-note',
+      'Switch a reference off to leave it out. Kept files must still exist on the ComfyUI side; choose a new one if a run says a file is missing.'));
+  }
 
   for (const f of loraFields) {
     const key = f.node + '.' + (f.type === 'loras' ? 'loras' : 'lora');
@@ -666,6 +751,13 @@ function updateGenerate() {
   btn.disabled = !spec || busy || !ready;
   btn.textContent = busy ? 'Generating\u2026' : 'Generate';
   note.replaceChildren();
+  if (ready && !busy && spec && spec.min_vram && comfyGpu && (GPU_MEM[comfyGpu] || 999) < spec.min_vram) {
+    note.append('This workflow usually needs ' + spec.min_vram + ' GB or more. ComfyUI is running on ' +
+                comfyGpu + ' (' + GPU_MEM[comfyGpu] + ' GB), so it may run out of memory. ');
+    const b = el('button', 'btn plain inline-link', 'Switch GPU in Control');
+    b.type = 'button'; b.onclick = () => showTab('control', 'left');
+    note.appendChild(b);
+  }
   if (!ready && !busy) {
     const msg = comfyState === 'deploying' ? 'ComfyUI is deploying. Generate unlocks when it is ready. '
                                            : 'ComfyUI is not running. ';
@@ -699,7 +791,7 @@ function renderJob(j) {
   const clock = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
   if (ACTIVE.includes(j.status)) {
     st.className = 'status busy';
-    const stage = j.status === 'running' ? (j.stage || 'Generating') : (STEP_TEXT[j.status] || 'Working');
+    const stage = j.status === 'running' ? (j.stage || 'Generating') : (j.text || STEP_TEXT[j.status] || 'Working');
     txt.textContent = stage;
     const bits = [];
     if (j.step != null && j.steps) bits.push('Step ' + j.step + ' of ' + j.steps);
@@ -985,6 +1077,7 @@ LORA_LOADERS = {"LoraLoader", "LoraLoaderModelOnly"}
 LATENT_TYPES = {"EmptyLatentImage", "EmptySD3LatentImage", "EmptyHunyuanLatentVideo"}
 SAFE_JOB = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _.\-()+]+$")
+SAFE_INPUT = re.compile(r"^[a-f0-9]{16}\.(png|jpg|jpeg|webp|wav|mp3|flac|ogg|m4a)$")
 
 
 def model_lists(models_src: str) -> dict:
@@ -1041,14 +1134,31 @@ def latent_presets(graph):
     return {"current": current, "options": opts}
 
 
+SEED_KEYS = ("seed", "noise_seed")
+HEAVY_PREFIXES = ("MiniMaxH3",)  # workflows that need a 48 GB+ GPU
+INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
+              "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a")}
+
+
+def pretty_label(raw: str) -> str:
+    """'@MMVideoVae' -> 'Video Vae', '@MMImage1' -> 'Image 1', '@Prompt' -> 'Prompt'."""
+    t = raw.strip()
+    t = re.sub(r"^[A-Z]{2,}(?=[A-Z][a-z])", "", t)          # drop short caps prefix like MM
+    t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)              # camelCase -> words
+    t = re.sub(r"(?<=[A-Za-z])(?=[0-9])", " ", t)           # Image1 -> Image 1
+    t = t.replace("_", " ").strip()
+    return t or raw
+
+
 def build_spec(graph, lists):
     fields = []
     for nid, node in _sorted_nodes(graph):
         title = _title(node)
         if not title.startswith("@"):
             continue
-        label = title[1:].strip() or node.get("class_type", "")
         ct, ins = node.get("class_type", ""), node.get("inputs", {})
+        label = pretty_label(title[1:]) or ct
+        low = label.lower()
         if ct.startswith("Power Lora Loader"):
             rows = [{"key": k, "on": bool(v.get("on")), "lora": v.get("lora", ""),
                      "strength": v.get("strength", 1)}
@@ -1057,24 +1167,31 @@ def build_spec(graph, lists):
         elif ct in LORA_LOADERS:
             fields.append({"node": nid, "type": "lora", "label": label, "lora": ins.get("lora_name", ""),
                            "strength": ins.get("strength_model", 1), "on": True})
-        elif ct == "LoadImage":
-            fields.append({"node": nid, "type": "image", "label": label})
-        elif label.lower() == "seed" or ct.startswith("Seed"):
-            key = "seed" if "seed" in ins else next((k for k, v in ins.items() if isinstance(v, int)), None)
+        elif ct == "LoadImage" or ct == "LoadAudio":
+            kind = "image" if ct == "LoadImage" else "audio"
+            fields.append({"node": nid, "type": kind, "input": kind, "label": label,
+                           "current": ins.get(kind, "")})
+        elif "seed" in low or ct.startswith("Seed") or any(isinstance(ins.get(k), int) for k in SEED_KEYS) \
+                and len([v for v in ins.values() if not isinstance(v, (list, dict))]) == 1:
+            key = next((k for k in SEED_KEYS if k in ins), None) or \
+                next((k for k, v in ins.items() if isinstance(v, int)), None)
             if key:
                 fields.append({"node": nid, "type": "seed", "label": label, "input": key,
                                "value": ins[key] if isinstance(ins[key], int) and ins[key] >= 0 else 0})
         else:
             name_keys = [k for k in ins if k in NAME_INPUT_FOLDERS and isinstance(ins[k], str)]
+            scalars = [k for k, v in ins.items() if not isinstance(v, (list, dict))]
             for key, v in ins.items():
                 if isinstance(v, list) or isinstance(v, dict):
                     continue
                 if name_keys and key not in name_keys:
                     continue  # model loaders: show only the file choice
-                f = {"node": nid, "input": key,
-                     "label": label if (name_keys and len(name_keys) == 1) or
-                     len([x for x in ins.values() if not isinstance(x, (list, dict))]) == 1
-                     else f"{label} {key.replace('_', ' ')}"}
+                words = key.replace(".", " ").replace("_", " ")
+                if (name_keys and len(name_keys) == 1) or len(scalars) == 1 or words.lower() in low:
+                    flabel = label
+                else:
+                    flabel = f"{label}: {words}"
+                f = {"node": nid, "input": key, "label": flabel}
                 if isinstance(v, bool):
                     f.update(type="switch", value=v)
                 elif isinstance(v, (int, float)):
@@ -1085,18 +1202,26 @@ def build_spec(graph, lists):
                         opts.insert(0, v)
                     f.update(type="choice", value=v, options=opts)
                 else:
-                    long = ct.startswith("PrimitiveStringMultiline") or key in ("text", "prompt") \
-                        or label.lower() in ("prompt", "negative")
+                    long = "multiline" in ct.lower() or key in ("text", "prompt", "positive", "negative") \
+                        or "prompt" in low or "negative" in low
                     f.update(type="textarea" if long else "text", value=v)
                 fields.append(f)
-    return {"fields": fields, "sizes": latent_presets(graph),
-            "loras": lists.get("loras", [])}
+    def natural(f):
+        m = re.search(r"(\d+)$", f["label"])
+        return (0 if f["type"] == "image" else 1, int(m.group(1)) if m else 0, f["label"])
+    refs = sorted([f for f in fields if f["type"] in ("image", "audio")], key=natural)
+    others = [f for f in fields if f["type"] not in ("image", "audio")]
+    heavy = any(n.get("class_type", "").startswith(HEAVY_PREFIXES) for n in graph.values())
+    return {"fields": others + refs, "sizes": latent_presets(graph),
+            "loras": lists.get("loras", []), "min_vram": 48 if heavy else 0}
 
 
 def apply_values(graph, spec, values, size, job_id, rng):
     """Return a new graph with the app's values filled in."""
     g = json.loads(json.dumps(graph))
     tagged_seed_nodes = set()
+    remove_nodes: set = set()
+    uploads: list = []
     for f in spec["fields"]:
         node = g.get(f["node"])
         if node is None:
@@ -1127,9 +1252,12 @@ def apply_values(graph, spec, values, size, job_id, rng):
                 ins[f["input"]] = int(val.get("value", 0))
             else:
                 ins[f["input"]] = rng.randint(0, 2**48)
-        elif t == "image":
-            if val:
-                ins["image"] = str(val)
+        elif t in ("image", "audio"):
+            mode = (val or {}).get("mode", "keep") if isinstance(val, dict) else "keep"
+            if mode == "off":
+                remove_nodes.add(f["node"])
+            elif mode == "upload" and SAFE_INPUT.match(str(val.get("id", ""))):
+                uploads.append({"node": f["node"], "input": t, "id": val["id"]})
         elif val is not None and "input" in f:
             old = ins.get(f["input"])
             try:
@@ -1161,7 +1289,14 @@ def apply_values(graph, spec, values, size, job_id, rng):
     for node in g.values():
         if "filename_prefix" in node.get("inputs", {}):
             node["inputs"]["filename_prefix"] = f"app/{job_id}"
-    return g
+    # switched-off reference inputs: drop the loader and its links
+    for nid in remove_nodes:
+        g.pop(nid, None)
+        for node in g.values():
+            for k in [k for k, v in node.get("inputs", {}).items()
+                      if isinstance(v, list) and len(v) == 2 and str(v[0]) == nid]:
+                del node["inputs"][k]
+    return g, uploads
 
 
 
@@ -1198,7 +1333,7 @@ def nodes_to_run(graph) -> set:
 
 
 @app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=3600)
-def run_job(job_id: str, graph: dict, meta: dict):
+def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
     import time
     import httpx
 
@@ -1230,6 +1365,29 @@ def run_job(job_id: str, graph: dict, meta: dict):
                         open_timeout=60, max_size=None)
     except Exception:
         ws = None
+
+    if uploads:
+        update(status="queued", text="Uploading references")
+        try:
+            outputs_vol.reload()
+        except Exception:
+            pass
+        for u in uploads:
+            path = f"/outputs/_inputs/{u['id']}"
+            try:
+                with open(path, "rb") as fh:
+                    data = fh.read()
+                up = c.post("/api/upload/image", files={"image": (u["id"], data)},
+                            data={"overwrite": "true", "type": "input"}, timeout=300)
+                up.raise_for_status()
+                info = up.json()
+                name = info.get("name", u["id"])
+                if info.get("subfolder"):
+                    name = f"{info['subfolder']}/{name}"
+                graph[u["node"]]["inputs"][u["input"]] = name
+            except Exception as exc:
+                update(status="failed", text=f"Could not send a reference file to ComfyUI ({exc}).")
+                return
 
     update(status="queued", text="Sending to ComfyUI")
     r = c.post("/api/prompt", json={"prompt": graph, "client_id": job_id})
@@ -1581,7 +1739,7 @@ def web():
             return {"state": "error", "error": f"GitHub error {exc.response.status_code}", "runs": []}
 
     # ---------- create ----------
-    from fastapi import Body
+    from fastapi import Body, File, UploadFile
     from fastapi.responses import FileResponse, JSONResponse
 
     def load_template(name: str):
@@ -1625,14 +1783,23 @@ def web():
         graph = load_template(name)
         spec = build_spec(graph, current_lists())
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
-        final = apply_values(graph, spec, payload.get("values") or {}, payload.get("size"),
-                             job_id, random.SystemRandom())
-        prompt_text = next((str(v) for k, v in (payload.get("values") or {}).items()
-                            if isinstance(v, str) and len(v) > 0), "")
+        final, uploads = apply_values(graph, spec, payload.get("values") or {}, payload.get("size"),
+                                      job_id, random.SystemRandom())
+        for u in uploads:
+            if not os.path.isfile(f"/outputs/_inputs/{u['id']}"):
+                try:
+                    outputs_vol.reload()
+                except Exception:
+                    pass
+            if not os.path.isfile(f"/outputs/_inputs/{u['id']}"):
+                return JSONResponse({"error": "A reference file is missing. Choose it again."}, status_code=400)
+        prompt_text = next((str(v) for f in spec["fields"] if f["type"] == "textarea"
+                            for v in [(payload.get("values") or {}).get(f"{f['node']}.{f['input']}")]
+                            if isinstance(v, str) and v.strip()), "")
         meta = {"job": job_id, "workflow": name, "prompt": prompt_text[:300], "created": time.time()}
         jobs[job_id] = {"status": "starting", "text": "Starting", "workflow": name, "created": time.time()}
         jobs["latest"] = job_id
-        run_job.spawn(job_id, final, meta)
+        run_job.spawn(job_id, final, meta, uploads)
         return {"job": job_id}
 
     @api.get("/job/{job_id}", dependencies=[Depends(auth)])
@@ -1642,6 +1809,40 @@ def web():
         if not SAFE_JOB.match(job_id):
             return {"status": "none"}
         return dict(jobs.get(job_id) or {"status": "none"}, job=job_id)
+
+    @api.post("/upload", dependencies=[Depends(auth)])
+    async def upload(file: UploadFile = File(...), kind: str = Form("image")):
+        exts = INPUT_EXTS.get(kind)
+        if not exts:
+            return JSONResponse({"error": "Unknown file kind."}, status_code=400)
+        ext = os.path.splitext(file.filename or "")[1].lower()
+        if ext not in exts:
+            return JSONResponse({"error": f"Use one of: {', '.join(exts)}"}, status_code=400)
+        data = await file.read()
+        if len(data) > 60 * 1024 * 1024:
+            return JSONResponse({"error": "File is larger than 60 MB."}, status_code=400)
+        name = hashlib.sha256(data).hexdigest()[:16] + ext
+        os.makedirs("/outputs/_inputs", exist_ok=True)
+        path = f"/outputs/_inputs/{name}"
+        if not os.path.isfile(path):
+            with open(path, "wb") as fh:
+                fh.write(data)
+            outputs_vol.commit()
+        return {"id": name, "name": file.filename}
+
+    @api.get("/input/{name}", dependencies=[Depends(auth)])
+    def input_file(name: str):
+        if not SAFE_INPUT.match(name):
+            raise HTTPException(status_code=404)
+        path = f"/outputs/_inputs/{name}"
+        if not os.path.isfile(path):
+            try:
+                outputs_vol.reload()
+            except Exception:
+                pass
+        if not os.path.isfile(path):
+            raise HTTPException(status_code=404)
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})
 
     @api.get("/gallery", dependencies=[Depends(auth)])
     def gallery():
