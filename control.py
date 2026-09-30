@@ -273,6 +273,12 @@ textarea::placeholder { color: var(--tertiary); }
 .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 8px; }
 .title-row .group-title { margin: 0; }
 .btn.plain.toggle-link { margin: 0; font-size: 15px; }
+.slide-left { animation: slideL .28s cubic-bezier(.2,.8,.3,1); }
+.slide-right { animation: slideR .28s cubic-bezier(.2,.8,.3,1); }
+@keyframes slideL { from { transform: translateX(28px); opacity: .4; } }
+@keyframes slideR { from { transform: translateX(-28px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .slide-left, .slide-right { animation: none; } }
+main { overflow-x: hidden; }
 """
 
 PAGE_JS = r"""
@@ -444,7 +450,16 @@ async function api(path, opts) {
 }
 
 /* ---------- tabs ---------- */
-function showTab(name) {
+let currentTab = 'create';
+function showTab(name, dir) {
+  const changed = name !== currentTab;
+  currentTab = name;
+  if (changed && dir) {
+    const panel = $('tab-' + name);
+    panel.classList.remove('slide-left', 'slide-right');
+    void panel.offsetWidth;
+    panel.classList.add(dir === 'left' ? 'slide-left' : 'slide-right');
+  }
   for (const t of ['create', 'control']) {
     $('tab-' + t).hidden = t !== name;
     const b = $('seg-' + t);
@@ -843,8 +858,32 @@ function closeViewer() {
 }
 
 /* ---------- start ---------- */
-$('seg-create').onclick = () => showTab('create');
-$('seg-control').onclick = () => showTab('control');
+$('seg-create').onclick = () => showTab('create', 'right');
+$('seg-control').onclick = () => showTab('control', 'left');
+/* ---------- swipe between tabs ---------- */
+(function () {
+  let sx = 0, sy = 0, st = 0, tracking = false;
+  const EDGE = 24;
+  const blocked = (t) => t.closest('input, textarea, select, pre, video, .viewer, .sheet, .lora-row, button');
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { tracking = false; return; }
+    const t = e.touches[0];
+    tracking = !blocked(e.target) && t.clientX > EDGE && t.clientX < window.innerWidth - EDGE
+               && $('viewer').hidden;
+    sx = t.clientX; sy = t.clientY; st = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 700) return;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    if (dx < 0 && currentTab === 'create') showTab('control', 'left');
+    else if (dx > 0 && currentTab === 'control') showTab('create', 'right');
+  }, { passive: true });
+})();
+
 $('wf').onchange = loadSpec;
 $('gen-btn').onclick = generate;
 $('gallery-toggle').onclick = toggleGallery;
