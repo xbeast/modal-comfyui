@@ -1,0 +1,428 @@
+{
+  "5445": {
+    "inputs": {
+      "noise_seed": 419672080679475
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "@MMSeed"
+    }
+  },
+  "5512": {
+    "inputs": {
+      "max_resolution": 512,
+      "jpeg_quality": 80,
+      "suppress_default_preview": true,
+      "preview_frames": [
+        "5636",
+        1
+      ],
+      "preview_fps": 12,
+      "tiny_vae": "taeh3.safetensors",
+      "model": [
+        "5655",
+        0
+      ]
+    },
+    "class_type": "ModelPreviewOverrideKJ",
+    "_meta": {
+      "title": "Model Preview Override"
+    }
+  },
+  "5624": {
+    "inputs": {
+      "value": 24
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "FPS"
+    }
+  },
+  "5628": {
+    "inputs": {
+      "samples": [
+        "5635",
+        0
+      ],
+      "vae": [
+        "5651",
+        0
+      ]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio"
+    }
+  },
+  "5634": {
+    "inputs": {
+      "scheduler": "simple",
+      "steps": 15,
+      "denoise": 1,
+      "model": [
+        "5642",
+        0
+      ]
+    },
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "@MMSteps"
+    }
+  },
+  "5635": {
+    "inputs": {
+      "noise": [
+        "5445",
+        0
+      ],
+      "guider": [
+        "5643",
+        0
+      ],
+      "sampler": [
+        "5644",
+        0
+      ],
+      "sigmas": [
+        "5634",
+        0
+      ],
+      "latent_image": [
+        "5704",
+        1
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "SamplerCustomAdvanced"
+    }
+  },
+  "5636": {
+    "inputs": {
+      "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
+      "values.a": [
+        "5637",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "5637": {
+    "inputs": {
+      "value": 20
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "@Duration"
+    }
+  },
+  "5642": {
+    "inputs": {
+      "shift_video": 8,
+      "shift_audio": 3,
+      "model": [
+        "5722",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3SigmaShift",
+    "_meta": {
+      "title": "ModelSamplingMiniMaxH3"
+    }
+  },
+  "5643": {
+    "inputs": {
+      "model": [
+        "5642",
+        0
+      ],
+      "conditioning": [
+        "5704",
+        0
+      ]
+    },
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Basic Guider"
+    }
+  },
+  "5644": {
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "KSamplerSelect"
+    }
+  },
+  "5648": {
+    "inputs": {
+      "samples": [
+        "5635",
+        0
+      ],
+      "vae": [
+        "5650",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "5650": {
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "@MMVideoVae"
+    }
+  },
+  "5651": {
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "@MMAudioVae"
+    }
+  },
+  "5652": {
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "@MMClip"
+    }
+  },
+  "5653": {
+    "inputs": {
+      "unet_name": "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "@MMModel"
+    }
+  },
+  "5655": {
+    "inputs": {
+      "sparsity_ratio": 0.9,
+      "block_size": "64",
+      "min_seq_len": 8192,
+      "dense_last_steps": 0,
+      "protect_audio": true,
+      "enabled": true,
+      "dense_steps": "0",
+      "dense_backend": "comfy_kitchen",
+      "disable_fp16_accum": true,
+      "stabilize_motion": true,
+      "reference_protection": "Off",
+      "tail_correction": false,
+      "use_int8_qk": true,
+      "engine": "comfy_kitchen",
+      "model": [
+        "5653",
+        0
+      ]
+    },
+    "class_type": "H3SLAAttention",
+    "_meta": {
+      "title": "H3 SLA Attention"
+    }
+  },
+  "5691": {
+    "inputs": {
+      "positive": ""
+    },
+    "class_type": "easy positive",
+    "_meta": {
+      "title": "@MMPrompt"
+    }
+  },
+  "5702": {
+    "inputs": {
+      "frame_rate": [
+        "5624",
+        0
+      ],
+      "loop_count": 0,
+      "filename_prefix": "AnimateDiff",
+      "format": "video/h264-mp4",
+      "pix_fmt": "yuv420p",
+      "crf": 19,
+      "save_metadata": true,
+      "trim_to_audio": false,
+      "pingpong": false,
+      "save_output": true,
+      "images": [
+        "5648",
+        0
+      ],
+      "audio": [
+        "5628",
+        0
+      ]
+    },
+    "class_type": "VHS_VideoCombine",
+    "_meta": {
+      "title": "Video Combine 🎥🅥🅗🅢"
+    }
+  },
+  "5704": {
+    "inputs": {
+      "prompt": [
+        "5691",
+        0
+      ],
+      "width": 1280,
+      "height": 736,
+      "length": [
+        "5636",
+        1
+      ],
+      "ref_image_size": "max",
+      "clip": [
+        "5652",
+        0
+      ],
+      "vae": [
+        "5650",
+        0
+      ],
+      "audio_vae": [
+        "5651",
+        0
+      ],
+      "ref_images.ref_image_0": [
+        "5707",
+        0
+      ],
+      "ref_images.ref_image_1": [
+        "5709",
+        0
+      ],
+      "ref_images.ref_image_2": [
+        "5710",
+        0
+      ],
+      "ref_audios.ref_audio_0": [
+        "5713",
+        0
+      ],
+      "ref_audios.ref_audio_1": [
+        "5714",
+        0
+      ],
+      "ref_images.ref_image_3": [
+        "5708",
+        0
+      ],
+      "ref_images.ref_image_4": [
+        "5716",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "_meta": {
+      "title": "@MMResolution"
+    }
+  },
+  "5707": {
+    "inputs": {
+      "image": "z_krea_2026-08-09_08-24-14_00001_.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage1"
+    }
+  },
+  "5708": {
+    "inputs": {
+      "image": "photo_2026-08-10_07-15-27.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage4"
+    }
+  },
+  "5709": {
+    "inputs": {
+      "image": "ChatGPT Image Aug 10, 2026, 11_28_41 PM.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage2"
+    }
+  },
+  "5710": {
+    "inputs": {
+      "image": "venice-studio-4a4480a4-ac14-4232-bffa-6c26f94034c8.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage3"
+    }
+  },
+  "5713": {
+    "inputs": {
+      "audio": "Slide 1 - Intro - Revised (3).wav"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "@MMAudio1"
+    }
+  },
+  "5714": {
+    "inputs": {
+      "audio": "sunilvoice.wav"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "@MMAudio2"
+    }
+  },
+  "5716": {
+    "inputs": {
+      "image": "photo_2026-08-11_08-44-28.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage5"
+    }
+  },
+  "5722": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "lora_1": {
+        "on": true,
+        "lora": "MMH3_cgrl_ride.safetensors",
+        "strength": 1
+      },
+      "lora_2": {
+        "on": true,
+        "lora": "minimax_h3_real_movements.safetensors",
+        "strength": 1
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "5512",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "@MMLoras"
+    }
+  }
+}
