@@ -12,7 +12,9 @@ import base64
 import html
 import json
 import os
+import random
 import re
+import time
 import secrets as pysecrets
 import urllib.parse
 
@@ -187,6 +189,66 @@ pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 12px; line-hei
   h1 { font-size: 30px; }
   .row-label { flex-basis: 64px; }
 }
+
+[hidden] { display: none !important; }
+:root { --seg: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root { --seg: #636366; } }
+.segmented { display: flex; background: var(--fill); border-radius: 10px; padding: 2px; margin: 0 0 22px; }
+.segmented button { flex: 1; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--text); padding: 7px 0; border-radius: 8px; cursor: pointer; }
+.segmented button[aria-selected=true] { background: var(--seg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.row.stack { flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 16px; }
+.row.stack .field-caption { margin: 0; }
+textarea { font: inherit; font-size: 16px; color: var(--text); background: none; border: 0; resize: none;
+  padding: 4px 0; width: 100%; min-height: 44px; line-height: 1.4; }
+textarea::placeholder { color: var(--tertiary); }
+.row input[type=number] { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0;
+  text-align: right; font: inherit; font-size: 16px; color: var(--text); }
+.row input[type=number]:disabled { color: var(--tertiary); }
+.select-wrap.inline { flex: 1; min-width: 0; }
+.select-wrap.inline select { background: none; text-align: right; text-align-last: right;
+  padding: 10px 24px 10px 0; min-height: 44px; font-size: 16px; }
+.select-wrap.inline::after { right: 4px; }
+.lora-row { gap: 10px; }
+.lora-row .select-wrap select { text-align: left; text-align-last: left; }
+.row.lora-row input.strength { flex: none; width: 58px; border: 0; border-radius: 8px;
+  background: var(--fill); padding: 6px 4px; text-align: center; font-size: 15px; }
+.lora-row .select-wrap select { font-size: 15px; }
+.icon-btn { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); font-size: 18px; line-height: 1; }
+.sub-title { font-size: 15px; font-weight: 600; color: var(--secondary); margin: 18px 4px 8px; }
+.row-footer.left { justify-content: flex-start; }
+.btn.plain.add-row { margin: 0; }
+.btn.wide { width: 100%; margin-top: 20px; }
+.btn.plain.inline-link { margin: 0; font-size: 13px; }
+.group-note.error { color: var(--red); }
+#gen-note { margin-top: 8px; }
+.job { padding: 16px 20px; margin: 12px 0 28px; }
+.job .status { margin: 0; }
+.job .status-text { font-size: 17px; }
+.status.failed .dot { background: var(--red);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--red) 22%, transparent); }
+.results { display: grid; gap: 10px; margin-top: 14px; }
+.results:empty { display: none; }
+.results img, .results video { width: 100%; border-radius: 12px; display: block;
+  background: var(--fill); cursor: zoom-in; }
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; border-radius: 14px; overflow: hidden; }
+@media (min-width: 600px) { .gallery { grid-template-columns: repeat(4, 1fr); } }
+.gallery > p { grid-column: 1 / -1; }
+.tile { position: relative; border: 0; padding: 0; aspect-ratio: 1; background: var(--fill);
+  cursor: pointer; overflow: hidden; border-radius: 0; }
+.tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile-badge { position: absolute; right: 6px; bottom: 6px; font-size: 10px; color: #fff;
+  background: rgba(0,0,0,.55); border-radius: 999px; padding: 3px 7px; }
+.viewer { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.94); display: flex;
+  flex-direction: column; padding: calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)); }
+.viewer-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.viewer-actions { display: flex; gap: 8px; }
+.viewer-stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; margin: 12px 0; }
+.viewer-stage img, .viewer-stage video { max-width: 100%; max-height: 100%; border-radius: 10px; }
+.viewer-caption { color: #D1D1D6; font-size: 14px; text-align: center; max-width: 640px; margin: 0 auto; }
+.viewer .btn { min-height: 36px; font-size: 15px; background: rgba(255,255,255,.16); color: #fff;
+  padding: 0 16px; display: inline-flex; align-items: center; margin: 0; }
 """
 
 PAGE_JS = r"""
@@ -274,6 +336,7 @@ function render(s) {
   $('deploy-btn').disabled = busy;
   $('deploy-btn').textContent = state === 'running' ? 'Redeploy' : 'Deploy';
   $('stop-btn').hidden = state !== 'running';
+  if (window.comfyStateSet) window.comfyStateSet(state);
 
   const list = $('runs');
   list.replaceChildren();
@@ -315,14 +378,679 @@ if ('Notification' in window && Notification.permission === 'default') {
   b.onclick = () => Notification.requestPermission().then(() => { b.hidden = true; });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-if (location.search) history.replaceState(null, '', '/');
+if (location.search) history.replaceState(null, '', '/' + location.hash);
 poll();
 """
+
+
+CREATE_JS = r"""
+let spec = null, wfName = '', refs = [], watching = null, comfyState = 'unknown';
+const ACTIVE = ['starting', 'waking', 'queued', 'running', 'saving'];
+const STEP_TEXT = { starting: 'Starting', waking: 'Starting GPU', queued: 'Sending to ComfyUI',
+                    running: 'Generating', saving: 'Saving results' };
+const isVideo = (f) => /\.(mp4|webm|mov|mkv)$/i.test(f);
+window.comfyStateSet = (st) => { comfyState = st; updateGenerate(); };
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ cache: 'no-store' }, opts || {}));
+  let j = {};
+  try { j = await r.json(); } catch (e) { /* not json */ }
+  if (!r.ok) throw new Error(j.error || j.detail || ('HTTP ' + r.status));
+  return j;
+}
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  for (const t of ['create', 'control']) {
+    $('tab-' + t).hidden = t !== name;
+    const b = $('seg-' + t);
+    b.setAttribute('aria-selected', t === name ? 'true' : 'false');
+  }
+  $('page-title').textContent = name === 'control' ? 'Control' : 'Create';
+  history.replaceState(null, '', name === 'control' ? '#control' : '#create');
+}
+
+/* ---------- form ---------- */
+function stackRow(labelText, control) {
+  const row = el('label', 'row stack');
+  row.append(el('span', 'field-caption', labelText), control);
+  return row;
+}
+function inlineRow(labelText, control) {
+  const row = el('label', 'row');
+  row.append(el('span', 'row-label', labelText), control);
+  return row;
+}
+const shortName = (n) => String(n).split('/').pop().replace(/\.(safetensors|ckpt|pt|pth|gguf)$/i, '');
+function selectEl(options, value) {
+  const wrap = el('div', 'select-wrap inline');
+  const s = el('select');
+  for (const o of options) {
+    const opt = el('option', '', typeof o === 'string' ? shortName(o) : o.label);
+    if (typeof o === 'string') opt.title = o;
+    opt.value = typeof o === 'string' ? o : o.id;
+    s.appendChild(opt);
+  }
+  if (value !== undefined && value !== null) s.value = value;
+  wrap.appendChild(s);
+  return [wrap, s];
+}
+function switchEl(checked) {
+  const i = el('input', 'switch');
+  i.type = 'checkbox'; i.checked = !!checked;
+  return i;
+}
+function autosize(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+
+function loraRowEl(field, r, optionList, container) {
+  const row = el('div', 'row lora-row');
+  const on = switchEl(r.on);
+  on.setAttribute('aria-label', 'Use this LoRA');
+  const opts = optionList.slice();
+  if (r.lora && !opts.includes(r.lora)) opts.unshift(r.lora);
+  const [wrap, sel] = selectEl(opts, r.lora);
+  const str = el('input', 'strength');
+  str.type = 'number'; str.step = '0.05'; str.min = '-2'; str.max = '2';
+  str.value = r.strength; str.setAttribute('aria-label', 'Strength');
+  const del = el('button', 'icon-btn', '\u2212');
+  del.type = 'button'; del.setAttribute('aria-label', 'Remove LoRA');
+  del.onclick = () => { row.remove(); };
+  row.append(on, wrap, str, del);
+  row._get = () => ({ on: on.checked, lora: sel.value, strength: parseFloat(str.value || '1') });
+  return row;
+}
+
+function renderForm(saved) {
+  const form = $('create-form');
+  form.replaceChildren();
+  refs = [];
+  const texts = spec.fields.filter(f => f.type === 'textarea');
+  const settings = spec.fields.filter(f => ['text', 'number', 'choice', 'switch', 'seed', 'image'].includes(f.type));
+  const loraFields = spec.fields.filter(f => f.type === 'loras' || f.type === 'lora');
+
+  if (texts.length) {
+    const card = el('div', 'card group');
+    for (const f of texts) {
+      const t = el('textarea');
+      t.rows = f.label.toLowerCase() === 'prompt' ? 4 : 2;
+      t.placeholder = f.label.toLowerCase() === 'negative' ? 'What to avoid (optional)' : 'Describe what you want';
+      t.value = saved[f.node + '.' + f.input] ?? f.value ?? '';
+      t.addEventListener('input', () => autosize(t));
+      card.appendChild(stackRow(f.label, t));
+      refs.push({ key: f.node + '.' + f.input, get: () => t.value });
+      requestAnimationFrame(() => autosize(t));
+    }
+    form.appendChild(card);
+  }
+
+  const setCard = el('div', 'card group');
+  if (spec.sizes) {
+    const [wrap, s] = selectEl(spec.sizes.options, saved.__size || spec.sizes.current);
+    setCard.appendChild(inlineRow('Size', wrap));
+    refs.push({ key: '__size', get: () => s.value });
+  }
+  for (const f of settings) {
+    const key = f.node + '.' + (f.input || f.type);
+    if (f.type === 'choice') {
+      const [wrap, s] = selectEl(f.options, saved[key] ?? f.value);
+      setCard.appendChild(inlineRow(f.label, wrap));
+      refs.push({ key, get: () => s.value });
+    } else if (f.type === 'number') {
+      const i = el('input', 'num');
+      i.type = 'number'; i.step = f.integer ? '1' : 'any'; i.value = saved[key] ?? f.value;
+      setCard.appendChild(inlineRow(f.label, i));
+      refs.push({ key, get: () => i.value });
+    } else if (f.type === 'text') {
+      const i = el('input'); i.type = 'text'; i.value = saved[key] ?? f.value;
+      setCard.appendChild(inlineRow(f.label, i));
+      refs.push({ key, get: () => i.value });
+    } else if (f.type === 'switch') {
+      const i = switchEl(saved[key] ?? f.value);
+      const row = el('label', 'row'); row.append(el('span', 'row-wide', f.label), i);
+      setCard.appendChild(row);
+      refs.push({ key, get: () => i.checked });
+    } else if (f.type === 'seed') {
+      const prev = saved[key] || { random: true, value: f.value };
+      const rnd = switchEl(prev.random);
+      const num = el('input', 'num'); num.type = 'number'; num.step = '1'; num.value = prev.value;
+      num.disabled = rnd.checked;
+      rnd.onchange = () => { num.disabled = rnd.checked; };
+      const r1 = el('label', 'row'); r1.append(el('span', 'row-wide', 'Random seed'), rnd);
+      setCard.append(r1, inlineRow(f.label, num));
+      refs.push({ key, get: () => ({ random: rnd.checked, value: parseInt(num.value || '0', 10) }) });
+    } else if (f.type === 'image') {
+      setCard.appendChild(el('div', 'row empty', f.label + ': photo inputs are coming in the H3 update.'));
+    }
+  }
+  if (setCard.childElementCount) form.appendChild(setCard);
+
+  for (const f of loraFields) {
+    const key = f.node + '.' + (f.type === 'loras' ? 'loras' : 'lora');
+    form.appendChild(el('h3', 'sub-title', f.label));
+    const card = el('div', 'card group');
+    const list = el('div');
+    const optionList = spec.loras || [];
+    if (f.type === 'loras') {
+      const rows = saved[key] || f.rows;
+      for (const r of rows) list.appendChild(loraRowEl(f, r, optionList, list));
+      const add = el('button', 'btn plain add-row', '+ Add LoRA');
+      add.type = 'button';
+      add.onclick = () => list.appendChild(loraRowEl(f, { on: true, lora: optionList[0] || '', strength: 1 }, optionList, list));
+      const foot = el('div', 'row-footer left'); foot.appendChild(add);
+      card.append(list, foot);
+      refs.push({ key, get: () => [...list.children].map(r => r._get()) });
+    } else {
+      const r = saved[key] || { on: true, lora: f.lora, strength: f.strength };
+      const row = loraRowEl(f, r, optionList, list);
+      row.querySelector('.icon-btn').remove();
+      card.appendChild(row);
+      refs.push({ key, get: () => row._get() });
+    }
+    form.appendChild(card);
+  }
+  if (!form.childElementCount) {
+    form.appendChild(el('p', 'group-note',
+      'This workflow has no @ tagged nodes, so there is nothing to fill in. It runs as saved.'));
+  }
+  updateGenerate();
+}
+
+function collect() {
+  const values = {}; let size = null;
+  for (const r of refs) {
+    if (r.key === '__size') size = r.get(); else values[r.key] = r.get();
+  }
+  return { values, size };
+}
+
+async function loadSpec() {
+  wfName = $('wf').value;
+  localStorage.setItem('wf:last', wfName);
+  $('create-form').replaceChildren(el('p', 'group-note', 'Loading workflow\u2026'));
+  try {
+    spec = await api('/workflow/' + encodeURIComponent(wfName));
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('vals:' + wfName) || '{}'); } catch (e) { saved = {}; }
+    renderForm(saved);
+  } catch (e) {
+    spec = null;
+    $('create-form').replaceChildren(el('p', 'group-note error', e.message));
+    updateGenerate();
+  }
+}
+
+async function loadWorkflows() {
+  try {
+    const { workflows } = await api('/workflows');
+    const s = $('wf');
+    s.replaceChildren();
+    if (!workflows.length) {
+      $('create-form').replaceChildren(el('p', 'group-note',
+        'No workflows yet. Add an API-format export to the workflows folder in the repo.'));
+      return;
+    }
+    for (const w of workflows) {
+      const o = el('option', '', w.replace(/\.json$/i, '')); o.value = w; s.appendChild(o);
+    }
+    const last = localStorage.getItem('wf:last');
+    if (last && workflows.includes(last)) s.value = last;
+    await loadSpec();
+  } catch (e) {
+    $('create-form').replaceChildren(el('p', 'group-note error', e.message));
+  }
+}
+
+function updateGenerate() {
+  const btn = $('gen-btn'), note = $('gen-note');
+  const busy = watching !== null;
+  const ready = comfyState === 'running';
+  btn.disabled = !spec || busy || !ready;
+  btn.textContent = busy ? 'Generating\u2026' : 'Generate';
+  note.replaceChildren();
+  if (!ready && !busy) {
+    const msg = comfyState === 'deploying' ? 'ComfyUI is deploying. Generate unlocks when it is ready. '
+                                           : 'ComfyUI is not running. ';
+    note.append(msg);
+    if (comfyState !== 'deploying') {
+      const b = el('button', 'btn plain inline-link', 'Deploy it in Control');
+      b.type = 'button'; b.onclick = () => showTab('control');
+      note.appendChild(b);
+    }
+  }
+}
+
+/* ---------- jobs ---------- */
+function mediaEl(job, file, controls) {
+  const src = '/media/' + job + '/' + encodeURIComponent(file);
+  if (isVideo(file)) {
+    const v = el('video'); v.src = src; v.playsInline = true; v.loop = true; v.muted = !controls;
+    v.controls = !!controls; v.preload = 'metadata';
+    return v;
+  }
+  const i = el('img'); i.src = src; i.alt = file; i.loading = 'lazy';
+  return i;
+}
+
+function renderJob(j) {
+  const card = $('job');
+  card.hidden = false;
+  const st = $('job-state'), txt = $('job-text'), res = $('job-results');
+  const secs = Math.max(0, Math.round((Date.now() / 1000) - (j.created || Date.now() / 1000)));
+  const clock = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  if (ACTIVE.includes(j.status)) {
+    st.className = 'status busy';
+    txt.textContent = (STEP_TEXT[j.status] || j.text || 'Working') + '  \u00b7  ' + clock;
+    res.replaceChildren();
+  } else if (j.status === 'done') {
+    st.className = 'status running';
+    txt.textContent = 'Done in ' + (j.seconds ? Math.floor(j.seconds / 60) + ':' +
+                      String(j.seconds % 60).padStart(2, '0') : clock);
+    res.replaceChildren();
+    for (const f of j.files || []) {
+      const m = mediaEl(j.job, f, true);
+      m.onclick = () => openViewer(j.job, f, j.files);
+      res.appendChild(m);
+    }
+  } else if (j.status === 'failed') {
+    st.className = 'status failed';
+    txt.textContent = j.text || 'Failed';
+    res.replaceChildren();
+  }
+}
+
+function watchJob(id) {
+  watching = id;
+  updateGenerate();
+  const tick = async () => {
+    let j;
+    try { j = await api('/job/' + id); } catch (e) { setTimeout(tick, 5000); return; }
+    renderJob(j);
+    if (ACTIVE.includes(j.status)) { setTimeout(tick, 2500); return; }
+    watching = null;
+    updateGenerate();
+    if (j.status === 'done') {
+      toast('Your ' + (j.files && j.files.some(isVideo) ? 'video' : 'image') + ' is ready.', false);
+      loadGallery();
+    } else if (j.status === 'failed') {
+      toast('Generation failed. ' + (j.text || ''), true);
+    }
+  };
+  tick();
+}
+
+async function generate() {
+  if (!spec) return;
+  const { values, size } = collect();
+  const saved = Object.assign({}, values); if (size) saved.__size = size;
+  localStorage.setItem('vals:' + wfName, JSON.stringify(saved));
+  $('gen-btn').disabled = true;
+  renderJob({ status: 'starting', created: Date.now() / 1000 });
+  try {
+    const j = await api('/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                       body: JSON.stringify({ workflow: wfName, values, size }) });
+    watchJob(j.job);
+  } catch (e) {
+    renderJob({ status: 'failed', text: e.message });
+    updateGenerate();
+  }
+}
+
+/* ---------- gallery & viewer ---------- */
+async function loadGallery() {
+  const g = $('gallery');
+  try {
+    const { items } = await api('/gallery');
+    g.replaceChildren();
+    if (!items.length) { g.appendChild(el('p', 'group-note', 'Nothing here yet. Your results will appear here.')); return; }
+    for (const it of items) {
+      const tile = el('button', 'tile');
+      tile.type = 'button';
+      tile.setAttribute('aria-label', (it.prompt || it.workflow || 'Result'));
+      tile.appendChild(mediaEl(it.job, it.files[0], false));
+      if (it.files.some(isVideo)) tile.appendChild(el('span', 'tile-badge', '\u25B6'));
+      tile.onclick = () => openViewer(it.job, it.files[0], it.files, it.prompt);
+      g.appendChild(tile);
+    }
+  } catch (e) {
+    g.replaceChildren(el('p', 'group-note error', e.message));
+  }
+}
+
+function openViewer(job, file, files, caption) {
+  const v = $('viewer');
+  const stage = $('viewer-stage');
+  stage.replaceChildren(mediaEl(job, file, true));
+  const src = '/media/' + job + '/' + encodeURIComponent(file);
+  const save = $('viewer-save'); save.href = src; save.download = file;
+  $('viewer-caption').textContent = caption || '';
+  const share = $('viewer-share');
+  share.hidden = !(navigator.share && navigator.canShare);
+  share.onclick = async () => {
+    try {
+      const blob = await (await fetch(src)).blob();
+      const f = new File([blob], file, { type: blob.type });
+      if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
+    } catch (e) { /* cancelled */ }
+  };
+  v.hidden = false;
+  $('viewer-close').focus();
+}
+function closeViewer() {
+  $('viewer').hidden = true;
+  $('viewer-stage').replaceChildren();
+}
+
+/* ---------- start ---------- */
+$('seg-create').onclick = () => showTab('create');
+$('seg-control').onclick = () => showTab('control');
+$('wf').onchange = loadSpec;
+$('gen-btn').onclick = generate;
+$('viewer-close').onclick = closeViewer;
+$('viewer').addEventListener('click', (e) => { if (e.target.id === 'viewer') closeViewer(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeViewer(); });
+showTab(START_TAB === 'control' || location.hash === '#control' ? 'control' : 'create');
+loadWorkflows();
+loadGallery();
+api('/job/latest').then(j => {
+  if (ACTIVE.includes(j.status)) watchJob(j.job);
+}).catch(() => {});
+"""
+
+
+# ---------------------------------------------------------------------------
+# Create screen: workflow templates, jobs and outputs
+# ---------------------------------------------------------------------------
+GPU_URL = "https://sunil-dasm--modal-comfyui-comfygpu-ui.modal.run"
+WORKFLOW_DIR = "workflows"
+jobs = modal.Dict.from_name("comfy-control-jobs", create_if_missing=True)
+outputs_vol = modal.Volume.from_name("comfy-control-outputs", create_if_missing=True)
+
+NAME_INPUT_FOLDERS = {
+    "unet_name": "diffusion_models", "ckpt_name": "checkpoints", "lora_name": "loras",
+    "vae_name": "vae", "clip_name": "text_encoders", "clip_name1": "text_encoders",
+    "clip_name2": "text_encoders", "model_name": "diffusion_models",
+}
+LORA_LOADERS = {"LoraLoader", "LoraLoaderModelOnly"}
+LATENT_TYPES = {"EmptyLatentImage", "EmptySD3LatentImage", "EmptyHunyuanLatentVideo"}
+SAFE_JOB = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$")
+SAFE_FILE = re.compile(r"^[A-Za-z0-9 _.\-()+]+$")
+
+
+def model_lists(models_src: str) -> dict:
+    """Names ComfyUI shows per folder, derived from models.py."""
+    ns: dict = {}
+    try:
+        exec(models_src, {"__builtins__": {}}, ns)  # plain data file
+    except Exception:
+        ns = {}
+    entries = list(ns.get("models", [])) + list(ns.get("models_ext", []))
+    if not entries:  # fallback: regex scan
+        for m in re.finditer(r'"filename":\s*"([^"]+)"[^}]*?"model_dir":\s*"([^"]+)"', models_src):
+            entries.append({"filename": m.group(1), "model_dir": m.group(2)})
+    out: dict = {}
+    for e in entries:
+        if not isinstance(e, dict) or "filename" not in e or "model_dir" not in e:
+            continue
+        top, _, sub = e["model_dir"].partition("/")
+        name = e["filename"].split("/")[-1]
+        out.setdefault(top, set()).add(f"{sub}/{name}" if sub else name)
+    return {k: sorted(v, key=str.lower) for k, v in out.items()}
+
+
+def _title(node) -> str:
+    return (node.get("_meta") or {}).get("title", "")
+
+
+def _sorted_nodes(graph):
+    return sorted(graph.items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0)
+
+
+def latent_presets(graph):
+    """If several latent size nodes exist and one is wired in, offer them as presets."""
+    latents = {nid: n for nid, n in graph.items() if n.get("class_type") in LATENT_TYPES
+               and not _title(n).startswith("@")}
+    if len(latents) < 2:
+        return None
+    used = set()
+    for n in graph.values():
+        for v in n.get("inputs", {}).values():
+            if isinstance(v, list) and len(v) == 2 and str(v[0]) in latents:
+                used.add(str(v[0]))
+    if len(used) != 1:
+        return None
+    current = used.pop()
+    opts = []
+    for nid, n in latents.items():
+        w, h = n["inputs"].get("width"), n["inputs"].get("height")
+        if not isinstance(w, int) or not isinstance(h, int):
+            continue
+        shape = "square" if w == h else ("portrait" if h > w else "landscape")
+        opts.append({"id": nid, "label": f"{w} \u00d7 {h} {shape}", "w": w, "h": h})
+    opts.sort(key=lambda o: (0 if o["w"] == o["h"] else 1 if o["h"] > o["w"] else 2, o["w"] * o["h"]))
+    return {"current": current, "options": opts}
+
+
+def build_spec(graph, lists):
+    fields = []
+    for nid, node in _sorted_nodes(graph):
+        title = _title(node)
+        if not title.startswith("@"):
+            continue
+        label = title[1:].strip() or node.get("class_type", "")
+        ct, ins = node.get("class_type", ""), node.get("inputs", {})
+        if ct.startswith("Power Lora Loader"):
+            rows = [{"key": k, "on": bool(v.get("on")), "lora": v.get("lora", ""),
+                     "strength": v.get("strength", 1)}
+                    for k, v in ins.items() if k.startswith("lora_") and isinstance(v, dict)]
+            fields.append({"node": nid, "type": "loras", "label": label, "rows": rows})
+        elif ct in LORA_LOADERS:
+            fields.append({"node": nid, "type": "lora", "label": label, "lora": ins.get("lora_name", ""),
+                           "strength": ins.get("strength_model", 1), "on": True})
+        elif ct == "LoadImage":
+            fields.append({"node": nid, "type": "image", "label": label})
+        elif label.lower() == "seed" or ct.startswith("Seed"):
+            key = "seed" if "seed" in ins else next((k for k, v in ins.items() if isinstance(v, int)), None)
+            if key:
+                fields.append({"node": nid, "type": "seed", "label": label, "input": key,
+                               "value": ins[key] if isinstance(ins[key], int) and ins[key] >= 0 else 0})
+        else:
+            name_keys = [k for k in ins if k in NAME_INPUT_FOLDERS and isinstance(ins[k], str)]
+            for key, v in ins.items():
+                if isinstance(v, list) or isinstance(v, dict):
+                    continue
+                if name_keys and key not in name_keys:
+                    continue  # model loaders: show only the file choice
+                f = {"node": nid, "input": key,
+                     "label": label if (name_keys and len(name_keys) == 1) or
+                     len([x for x in ins.values() if not isinstance(x, (list, dict))]) == 1
+                     else f"{label} {key.replace('_', ' ')}"}
+                if isinstance(v, bool):
+                    f.update(type="switch", value=v)
+                elif isinstance(v, (int, float)):
+                    f.update(type="number", value=v, integer=isinstance(v, int))
+                elif key in NAME_INPUT_FOLDERS:
+                    opts = list(lists.get(NAME_INPUT_FOLDERS[key], []))
+                    if v and v not in opts:
+                        opts.insert(0, v)
+                    f.update(type="choice", value=v, options=opts)
+                else:
+                    long = ct.startswith("PrimitiveStringMultiline") or key in ("text", "prompt") \
+                        or label.lower() in ("prompt", "negative")
+                    f.update(type="textarea" if long else "text", value=v)
+                fields.append(f)
+    return {"fields": fields, "sizes": latent_presets(graph),
+            "loras": lists.get("loras", [])}
+
+
+def apply_values(graph, spec, values, size, job_id, rng):
+    """Return a new graph with the app's values filled in."""
+    g = json.loads(json.dumps(graph))
+    tagged_seed_nodes = set()
+    for f in spec["fields"]:
+        node = g.get(f["node"])
+        if node is None:
+            continue
+        ins = node["inputs"]
+        key = f"{f['node']}.{f.get('input', f['type'])}"
+        val = values.get(key)
+        t = f["type"]
+        if t == "loras":
+            rows = val if isinstance(val, list) else f["rows"]
+            for k in [k for k in ins if k.startswith("lora_")]:
+                del ins[k]
+            for i, r in enumerate(rows, start=1):
+                if not r.get("lora"):
+                    continue
+                ins[f"lora_{i}"] = {"on": bool(r.get("on")), "lora": str(r["lora"]),
+                                    "strength": float(r.get("strength", 1))}
+        elif t == "lora":
+            if isinstance(val, dict):
+                ins["lora_name"] = str(val.get("lora") or ins.get("lora_name"))
+                s = float(val.get("strength", 1)) if val.get("on", True) else 0.0
+                ins["strength_model"] = s
+                if "strength_clip" in ins:
+                    ins["strength_clip"] = s
+        elif t == "seed":
+            tagged_seed_nodes.add(f["node"])
+            if isinstance(val, dict) and not val.get("random", True):
+                ins[f["input"]] = int(val.get("value", 0))
+            else:
+                ins[f["input"]] = rng.randint(0, 2**48)
+        elif t == "image":
+            if val:
+                ins["image"] = str(val)
+        elif val is not None and "input" in f:
+            old = ins.get(f["input"])
+            try:
+                if isinstance(old, bool):
+                    ins[f["input"]] = bool(val)
+                elif isinstance(old, int):
+                    ins[f["input"]] = int(float(val))
+                elif isinstance(old, float):
+                    ins[f["input"]] = float(val)
+                else:
+                    ins[f["input"]] = str(val)
+            except (TypeError, ValueError):
+                pass
+    # randomise untagged literal seeds
+    for nid, node in g.items():
+        if nid in tagged_seed_nodes:
+            continue
+        for k in ("seed", "noise_seed"):
+            if isinstance(node.get("inputs", {}).get(k), int):
+                node["inputs"][k] = rng.randint(0, 2**48)
+    # size preset: rewire
+    presets = spec.get("sizes")
+    if presets and size and size != presets["current"] and size in {o["id"] for o in presets["options"]}:
+        for node in g.values():
+            for k, v in node.get("inputs", {}).items():
+                if isinstance(v, list) and len(v) == 2 and str(v[0]) == presets["current"]:
+                    node["inputs"][k] = [size, v[1]]
+    # output names
+    for node in g.values():
+        if "filename_prefix" in node.get("inputs", {}):
+            node["inputs"]["filename_prefix"] = f"app/{job_id}"
+    return g
+
+
+@app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=3600)
+def run_job(job_id: str, graph: dict, meta: dict):
+    import time
+    import httpx
+
+    def update(**kw):
+        d = jobs.get(job_id) or {}
+        d.update(kw)
+        d["updated"] = time.time()
+        jobs[job_id] = d
+
+    start = time.time()
+    c = httpx.Client(base_url=GPU_URL, timeout=httpx.Timeout(60, connect=30), follow_redirects=True)
+    update(status="waking", text="Starting GPU")
+    while True:
+        try:
+            if c.get("/api/system_stats", timeout=170).status_code == 200:
+                break
+        except httpx.HTTPError:
+            pass
+        if time.time() - start > 1200:
+            update(status="failed", text="The GPU did not start within 20 minutes. Check that ComfyUI is deployed.")
+            return
+        time.sleep(5)
+
+    update(status="queued", text="Sending to ComfyUI")
+    r = c.post("/api/prompt", json={"prompt": graph, "client_id": job_id})
+    if r.status_code != 200:
+        detail = r.text[:600]
+        try:
+            j = r.json()
+            errs = [f"{v.get('class_type', '')}: {e.get('message', '')} {e.get('details', '')}"
+                    for v in (j.get("node_errors") or {}).values() for e in v.get("errors", [])]
+            detail = "; ".join(errs) or (j.get("error") or {}).get("message", detail)
+        except Exception:
+            pass
+        update(status="failed", text=f"ComfyUI rejected the workflow. {detail}")
+        return
+    prompt_id = r.json().get("prompt_id")
+    update(status="running", text="Generating", prompt_id=prompt_id)
+
+    entry = None
+    while True:
+        time.sleep(3)
+        if time.time() - start > 3300:
+            update(status="failed", text="Stopped waiting after 55 minutes.")
+            return
+        try:
+            h = c.get(f"/api/history/{prompt_id}").json()
+        except Exception:
+            continue
+        if prompt_id not in h:
+            continue
+        entry = h[prompt_id]
+        st = entry.get("status") or {}
+        if st.get("status_str") == "error":
+            msg = "Generation failed."
+            for ev, data in st.get("messages", []):
+                if ev == "execution_error":
+                    msg = f"{data.get('node_type', '')}: {data.get('exception_message', '')}".strip(": ")
+            update(status="failed", text=msg[:600])
+            return
+        if st.get("completed") or entry.get("outputs"):
+            break
+
+    update(status="saving", text="Saving results")
+    folder = f"/outputs/{job_id}"
+    os.makedirs(folder, exist_ok=True)
+    files = []
+    for out in (entry.get("outputs") or {}).values():
+        for items in out.values():
+            if not isinstance(items, list):
+                continue
+            for it in items:
+                if not isinstance(it, dict) or "filename" not in it or it.get("type", "output") != "output":
+                    continue
+                resp = c.get("/api/view", params={"filename": it["filename"],
+                                                  "subfolder": it.get("subfolder", ""),
+                                                  "type": "output"}, timeout=600)
+                if resp.status_code == 200:
+                    name = os.path.basename(it["filename"])
+                    with open(f"{folder}/{name}", "wb") as fh:
+                        fh.write(resp.content)
+                    files.append(name)
+    meta = dict(meta, files=files, seconds=round(time.time() - start))
+    with open(f"{folder}/meta.json", "w") as fh:
+        json.dump(meta, fh)
+    outputs_vol.commit()
+    if not files:
+        update(status="failed", text="Finished, but the workflow saved no output files.", files=[])
+        return
+    update(status="done", text="Done", files=files, seconds=meta["seconds"])
 
 
 @app.function(
     image=image,
     secrets=[modal.Secret.from_name("comfy-control-secret")],
+    volumes={"/outputs": outputs_vol},
     scaledown_window=120,
 )
 @modal.concurrent(max_inputs=20)
@@ -395,6 +1123,9 @@ def web():
             409: "The file changed on GitHub at the same time. Try again.",
             422: "GitHub rejected the request. Check the workflow file names and GPU input.",
         }.get(code, exc.response.text[:200])
+        if request.url.path != "/" and request.method == "GET" or request.url.path == "/generate":
+            from fastapi.responses import JSONResponse as _J
+            return _J({"error": f"GitHub error {code}: {hint}"}, status_code=502)
         return back(f"GitHub error {code}: {hint}")
 
     # ---------- state ----------
@@ -449,6 +1180,101 @@ def web():
         except httpx.HTTPStatusError as exc:
             return {"state": "error", "error": f"GitHub error {exc.response.status_code}", "runs": []}
 
+    # ---------- create ----------
+    from fastapi import Body
+    from fastapi.responses import FileResponse, JSONResponse
+
+    def load_template(name: str):
+        if not re.match(r"^[A-Za-z0-9 _.\-()+]+\.json$", name):
+            raise HTTPException(status_code=400, detail="Bad workflow name")
+        text, _ = get_file(f"{WORKFLOW_DIR}/{name}")
+        graph = json.loads(text)
+        if not isinstance(graph, dict) or not all(isinstance(v, dict) and "class_type" in v
+                                                  for v in graph.values()):
+            raise HTTPException(status_code=400,
+                                detail="This file is not in API format. Export it with Workflow > Export (API).")
+        return graph
+
+    def current_lists():
+        try:
+            src, _ = get_file("models.py")
+            return model_lists(src)
+        except Exception:
+            return {}
+
+    @api.get("/workflows", dependencies=[Depends(auth)])
+    def workflows():
+        r = gh.get(f"/repos/{REPO}/contents/{WORKFLOW_DIR}", params={"ref": BRANCH})
+        if r.status_code == 404:
+            return {"workflows": []}
+        r.raise_for_status()
+        names = sorted((f["name"] for f in r.json() if f.get("name", "").endswith(".json")), key=str.lower)
+        return {"workflows": names}
+
+    @api.get("/workflow/{name}", dependencies=[Depends(auth)])
+    def workflow(name: str):
+        return build_spec(load_template(name), current_lists())
+
+    @api.post("/generate", dependencies=[Depends(auth)])
+    def generate(payload: dict = Body(...)):
+        name = str(payload.get("workflow", ""))
+        state = summarize()["state"]
+        if state != "running":
+            return JSONResponse({"error": "ComfyUI is not running. Deploy it in the Control tab first."},
+                                status_code=409)
+        graph = load_template(name)
+        spec = build_spec(graph, current_lists())
+        job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
+        final = apply_values(graph, spec, payload.get("values") or {}, payload.get("size"),
+                             job_id, random.SystemRandom())
+        prompt_text = next((str(v) for k, v in (payload.get("values") or {}).items()
+                            if isinstance(v, str) and len(v) > 0), "")
+        meta = {"job": job_id, "workflow": name, "prompt": prompt_text[:300], "created": time.time()}
+        jobs[job_id] = {"status": "starting", "text": "Starting", "workflow": name, "created": time.time()}
+        jobs["latest"] = job_id
+        run_job.spawn(job_id, final, meta)
+        return {"job": job_id}
+
+    @api.get("/job/{job_id}", dependencies=[Depends(auth)])
+    def job(job_id: str):
+        if job_id == "latest":
+            job_id = jobs.get("latest") or ""
+        if not SAFE_JOB.match(job_id):
+            return {"status": "none"}
+        return dict(jobs.get(job_id) or {"status": "none"}, job=job_id)
+
+    @api.get("/gallery", dependencies=[Depends(auth)])
+    def gallery():
+        try:
+            outputs_vol.reload()
+        except Exception:
+            pass
+        items = []
+        if os.path.isdir("/outputs"):
+            for d in sorted(os.listdir("/outputs"), reverse=True)[:40]:
+                try:
+                    with open(f"/outputs/{d}/meta.json") as fh:
+                        meta = json.load(fh)
+                except Exception:
+                    continue
+                if meta.get("files"):
+                    items.append(meta)
+        return {"items": items}
+
+    @api.get("/media/{job_id}/{filename}", dependencies=[Depends(auth)])
+    def media(job_id: str, filename: str):
+        if not SAFE_JOB.match(job_id) or not SAFE_FILE.match(filename):
+            raise HTTPException(status_code=404)
+        path = f"/outputs/{job_id}/{filename}"
+        if not os.path.isfile(path):
+            try:
+                outputs_vol.reload()
+            except Exception:
+                pass
+        if not os.path.isfile(path):
+            raise HTTPException(status_code=404)
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
     @api.get("/", response_class=HTMLResponse, dependencies=[Depends(auth)])
     def index(msg: str = "", pending: str = ""):
         try:
@@ -482,8 +1308,32 @@ def web():
   </nav>
 </div></header>
 <main>
-<h1>Control</h1>
+<h1 id="page-title">Create</h1>
+<div class="segmented" role="tablist">
+  <button id="seg-create" type="button" role="tab" aria-selected="true">Create</button>
+  <button id="seg-control" type="button" role="tab" aria-selected="false">Control</button>
+</div>
 {note}
+
+<div id="tab-create" role="tabpanel">
+  <div class="card group">
+    <label class="row"><span class="row-label">Workflow</span>
+      <div class="select-wrap inline"><select id="wf"></select></div></label>
+  </div>
+  <p class="group-note">Fields come from nodes titled with @ in each workflow.</p>
+  <div id="create-form"></div>
+  <button id="gen-btn" class="btn primary wide" type="button" disabled>Generate</button>
+  <p id="gen-note" class="group-note"></p>
+  <section id="job" class="card job" hidden aria-live="polite">
+    <div id="job-state" class="status busy"><span class="dot"></span>
+      <div id="job-text" class="status-text">Starting</div></div>
+    <div id="job-results" class="results"></div>
+  </section>
+  <h2 class="group-title">Gallery</h2>
+  <div id="gallery" class="gallery"><p class="group-note">Loading\u2026</p></div>
+</div>
+
+<div id="tab-control" role="tabpanel" hidden>
 
 <section class="card hero">
   <div id="state" class="status"><span class="dot"></span>
@@ -530,10 +1380,23 @@ def web():
 
 <h2 class="group-title">Latest in models.py</h2>
 <div class="card"><pre>{html.escape(tail)}</pre></div>
+</div>
 </main>
 <div id="toasts" aria-live="polite"></div>
-<script>const CANVAS = {json.dumps(CANVAS)}; let pending = {pending_js};</script>
+<div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Result">
+  <div class="viewer-bar">
+    <button id="viewer-close" class="btn" type="button">Done</button>
+    <div class="viewer-actions">
+      <button id="viewer-share" class="btn" type="button" hidden>Share</button>
+      <a id="viewer-save" class="btn" href="#" download>Save</a>
+    </div>
+  </div>
+  <div id="viewer-stage" class="viewer-stage"></div>
+  <p id="viewer-caption" class="viewer-caption"></p>
+</div>
+<script>const CANVAS = {json.dumps(CANVAS)}; let pending = {pending_js}; const START_TAB = {json.dumps("control" if msg else "create")};</script>
 <script>{PAGE_JS}</script>
+<script>{CREATE_JS}</script>
 </body></html>"""
 
     # ---------- actions ----------
