@@ -270,6 +270,9 @@ textarea::placeholder { color: var(--tertiary); }
 .btn.secondary { background: var(--fill); color: var(--text); }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet-card { animation: none; } .progress-fill { transition: none; } }
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 8px; }
+.title-row .group-title { margin: 0; }
+.btn.plain.toggle-link { margin: 0; font-size: 15px; }
 """
 
 PAGE_JS = r"""
@@ -778,8 +781,25 @@ async function generate() {
 }
 
 /* ---------- gallery & viewer ---------- */
+function galleryHidden() { return localStorage.getItem('gallery:hidden') === '1'; }
+function applyGalleryVisibility() {
+  const hidden = galleryHidden();
+  $('gallery').hidden = hidden;
+  $('gallery-hidden').hidden = !hidden;
+  const b = $('gallery-toggle');
+  b.textContent = hidden ? 'Show' : 'Hide';
+  b.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+  if (hidden) $('gallery').replaceChildren();
+}
+function toggleGallery() {
+  localStorage.setItem('gallery:hidden', galleryHidden() ? '0' : '1');
+  applyGalleryVisibility();
+  if (!galleryHidden()) loadGallery();
+}
+
 async function loadGallery() {
   const g = $('gallery');
+  if (galleryHidden()) return;
   try {
     const { items } = await api('/gallery');
     g.replaceChildren();
@@ -827,6 +847,8 @@ $('seg-create').onclick = () => showTab('create');
 $('seg-control').onclick = () => showTab('control');
 $('wf').onchange = loadSpec;
 $('gen-btn').onclick = generate;
+$('gallery-toggle').onclick = toggleGallery;
+applyGalleryVisibility();
 $('viewer-close').onclick = closeViewer;
 $('viewer').addEventListener('click', (e) => { if (e.target.id === 'viewer') closeViewer(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeViewer(); });
@@ -1675,8 +1697,13 @@ def web():
     <div id="job-bar" class="progress" hidden><div id="job-bar-fill" class="progress-fill"></div></div>
     <div id="job-results" class="results"></div>
   </section>
-  <h2 class="group-title">Gallery</h2>
+  <div class="title-row">
+    <h2 class="group-title">Gallery</h2>
+    <button id="gallery-toggle" class="btn plain toggle-link" type="button" aria-controls="gallery"
+            aria-expanded="true">Hide</button>
+  </div>
   <div id="gallery" class="gallery"><p class="group-note">Loading\u2026</p></div>
+  <p id="gallery-hidden" class="group-note" hidden>Gallery hidden. Tap Show to see past results.</p>
 </div>
 
 <div id="tab-control" role="tabpanel" hidden>
