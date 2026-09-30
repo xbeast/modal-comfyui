@@ -1,4 +1,5 @@
 name: Deploy ComfyUI to Modal
+run-name: Deploy on ${{ inputs.gpu }}
 
 on:
   workflow_dispatch:
