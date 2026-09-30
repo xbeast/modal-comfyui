@@ -13,4 +13,8 @@ jobs:
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-        run: uv run modal app stop modal-comfyui --yes
+        run: |
+          out=$(uv run modal app stop modal-comfyui --yes 2>&1) && { echo "$out"; exit 0; }
+          echo "$out"
+          echo "$out" | grep -q "already stopped" && exit 0
+          exit 1
