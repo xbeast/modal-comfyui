@@ -1,0 +1,38 @@
+name: Deploy ComfyUI to Modal
+
+on:
+  workflow_dispatch:
+    inputs:
+      gpu:
+        description: "GPU"
+        required: true
+        default: "L40S"
+        type: choice
+        options:
+          - L4
+          - A10
+          - L40S
+          - A100-40GB
+          - A100-80GB
+          - RTX-PRO-6000
+          - H100
+          - H200
+          - B200
+
+concurrency:
+  group: modal-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Deploy
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          MODAL_GPU: ${{ inputs.gpu }}
+        run: uv run modal deploy comfyui.py
