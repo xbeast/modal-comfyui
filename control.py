@@ -833,6 +833,13 @@ function renderJob(j) {
       m.onclick = () => openViewer(j.job, f, j.files);
       res.appendChild(m);
     }
+  } else if (j.status === 'cancelled') {
+    st.className = 'status stopped';
+    txt.textContent = 'Cancelled';
+    sub.textContent = j.text && j.text !== 'Cancelled.' ? j.text : 'Stopped on request.';
+    sub.hidden = false;
+    bar.hidden = true;
+    res.replaceChildren();
   } else if (j.status === 'failed') {
     st.className = 'status failed';
     txt.textContent = 'Failed';
@@ -861,8 +868,11 @@ function showReady(j) {
 
 async function cancelJob() {
   if (!watching || !confirm('Cancel this generation?')) return;
-  try { await api('/job/' + watching + '/cancel', { method: 'POST' }); $('job-text').textContent = 'Cancelling'; }
-  catch (e) { toast('Could not cancel. ' + e.message, true); }
+  const id = watching;
+  try {
+    const j = await api('/job/' + id + '/cancel', { method: 'POST' });
+    renderJob(Object.assign({}, j, { job: id }));
+  } catch (e) { toast('Could not cancel. ' + e.message, true); }
 }
 
 function watchJob(id) {
@@ -1358,6 +1368,8 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 
     def update(**kw):
         d = jobs.get(job_id) or {}
+        if d.get("status") == "cancelled":
+            raise SystemExit(0)  # job was ended from the app
         d.update(kw)
         d["updated"] = time.time()
         jobs[job_id] = d
@@ -1804,6 +1816,9 @@ def web():
             return {"state": "error", "error": f"GitHub error {exc.response.status_code}", "runs": []}
 
     # ---------- create ----------
+    ACTIVE_STATES = ("starting", "waking", "queued", "running", "saving")
+    state_cache = {"state": "unknown", "at": 0.0}
+
     from fastapi import Body, File, UploadFile
     from fastapi.responses import FileResponse, JSONResponse
 
@@ -1864,7 +1879,10 @@ def web():
         meta = {"job": job_id, "workflow": name, "prompt": prompt_text[:300], "created": time.time()}
         jobs[job_id] = {"status": "starting", "text": "Starting", "workflow": name, "created": time.time()}
         jobs["latest"] = job_id
-        run_job.spawn(job_id, final, meta, uploads)
+        call = run_job.spawn(job_id, final, meta, uploads)
+        d = jobs.get(job_id) or {}
+        d["call_id"] = getattr(call, "object_id", "")
+        jobs[job_id] = d
         return {"job": job_id}
 
     @api.get("/job/{job_id}", dependencies=[Depends(auth)])
@@ -1873,7 +1891,19 @@ def web():
             job_id = jobs.get("latest") or ""
         if not SAFE_JOB.match(job_id):
             return {"status": "none"}
-        return dict(jobs.get(job_id) or {"status": "none"}, job=job_id)
+        d = jobs.get(job_id) or {"status": "none"}
+        # a job left running while ComfyUI is stopped can never finish: close it
+        if d.get("status") in ACTIVE_STATES and time.time() - d.get("updated", d.get("created", 0)) > 120:
+            now = time.time()
+            if now - state_cache["at"] > 30:
+                try:
+                    state_cache.update(state=summarize()["state"], at=now)
+                except Exception:
+                    state_cache.update(state="unknown", at=now)
+            if state_cache["state"] == "stopped":
+                end_job(job_id, "Cancelled because ComfyUI is stopped.")
+                d = jobs.get(job_id) or d
+        return dict(d, job=job_id)
 
     @api.post("/upload", dependencies=[Depends(auth)])
     async def upload(file: UploadFile = File(...), kind: str = Form("image")):
@@ -1909,17 +1939,33 @@ def web():
             raise HTTPException(status_code=404)
         return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})
 
+    def end_job(job_id: str, text: str) -> bool:
+        """Stop a job right away: kill its worker and tell ComfyUI to drop it."""
+        d = jobs.get(job_id)
+        if not d or d.get("status") not in ACTIVE_STATES:
+            return False
+        if d.get("call_id"):
+            try:
+                modal.FunctionCall.from_id(d["call_id"]).cancel()
+            except Exception:
+                pass
+        if d.get("status") in ("queued", "running", "saving") and d.get("prompt_id"):
+            try:
+                with httpx.Client(base_url=GPU_URL, timeout=8) as gc:
+                    gc.post("/api/queue", json={"delete": [d["prompt_id"]]})
+                    gc.post("/api/interrupt", json={"prompt_id": d["prompt_id"]})
+            except Exception:
+                pass
+        d.update(cancel=True, status="cancelled", text=text, updated=time.time())
+        jobs[job_id] = d
+        return True
+
     @api.post("/job/{job_id}/cancel", dependencies=[Depends(auth)])
     def cancel_job(job_id: str):
-        if not SAFE_JOB.match(job_id):
+        if not SAFE_JOB.match(job_id) or not jobs.get(job_id):
             raise HTTPException(status_code=404)
-        d = jobs.get(job_id)
-        if not d:
-            raise HTTPException(status_code=404)
-        d["cancel"] = True
-        d["text"] = "Cancelling"
-        jobs[job_id] = d
-        return {"ok": True}
+        end_job(job_id, "Cancelled.")
+        return dict(jobs.get(job_id) or {}, job=job_id)
 
     @api.get("/gallery", dependencies=[Depends(auth)])
     def gallery():
@@ -2125,6 +2171,9 @@ def web():
         if state in ("deploying", "stopping"):
             return back("A deploy or stop is already running. Wait for it to finish.")
         dispatch("stop.yml")
+        latest = jobs.get("latest") or ""
+        if SAFE_JOB.match(latest):
+            end_job(latest, "Cancelled because ComfyUI was stopped.")
         return back_pending("Stop started. You will get a message when it is done.", "stop")
 
     @api.post("/lora", dependencies=[Depends(auth)])
