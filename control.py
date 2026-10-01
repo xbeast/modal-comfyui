@@ -289,6 +289,7 @@ main { overflow-x: hidden; }
 .ref-label { font-size: 16px; }
 .ref-file { font-size: 13px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ref-row .btn.small { flex: none; margin: 0; }
+.btn.plain.cancel-link { color: var(--red); margin: 12px 0 0; font-size: 15px; }
 """
 
 PAGE_JS = r"""
@@ -751,7 +752,13 @@ function updateGenerate() {
   btn.disabled = !spec || busy || !ready;
   btn.textContent = busy ? 'Generating\u2026' : 'Generate';
   note.replaceChildren();
-  if (ready && !busy && spec && spec.min_vram && comfyGpu && (GPU_MEM[comfyGpu] || 999) < spec.min_vram) {
+  if (ready && !busy && spec && spec.blackwell && comfyGpu && !['RTX-PRO-6000', 'B200'].includes(comfyGpu)) {
+    note.append('This workflow uses nvfp4 model files, which are made for Blackwell GPUs (RTX-PRO-6000, B200). On ' +
+                comfyGpu + ' it may crash or run out of memory. ');
+    const b = el('button', 'btn plain inline-link', 'Switch GPU in Control');
+    b.type = 'button'; b.onclick = () => showTab('control', 'left');
+    note.appendChild(b);
+  } else if (ready && !busy && spec && spec.min_vram && comfyGpu && (GPU_MEM[comfyGpu] || 999) < spec.min_vram) {
     note.append('This workflow usually needs ' + spec.min_vram + ' GB or more. ComfyUI is running on ' +
                 comfyGpu + ' (' + GPU_MEM[comfyGpu] + ' GB), so it may run out of memory. ');
     const b = el('button', 'btn plain inline-link', 'Switch GPU in Control');
@@ -789,10 +796,12 @@ function renderJob(j) {
   const sub = $('job-sub'), bar = $('job-bar'), fill = $('job-bar-fill');
   const secs = Math.max(0, Math.round((Date.now() / 1000) - (j.created || Date.now() / 1000)));
   const clock = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  $('job-cancel').hidden = !ACTIVE.includes(j.status) || !j.job;
   if (ACTIVE.includes(j.status)) {
     st.className = 'status busy';
+    if (j.cancel) { txt.textContent = 'Cancelling'; }
     const stage = j.status === 'running' ? (j.stage || 'Generating') : (j.text || STEP_TEXT[j.status] || 'Working');
-    txt.textContent = stage;
+    if (!j.cancel) txt.textContent = stage;
     const bits = [];
     if (j.step != null && j.steps) bits.push('Step ' + j.step + ' of ' + j.steps);
     if (j.node && j.node !== stage) bits.push(j.node);
@@ -848,6 +857,12 @@ function showReady(j) {
   sheet.hidden = false;
   if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
   if (document.hidden) systemNotify('Your ' + kind + ' is ready. Tap to view.', 'comfyui-ready');
+}
+
+async function cancelJob() {
+  if (!watching || !confirm('Cancel this generation?')) return;
+  try { await api('/job/' + watching + '/cancel', { method: 'POST' }); $('job-text').textContent = 'Cancelling'; }
+  catch (e) { toast('Could not cancel. ' + e.message, true); }
 }
 
 function watchJob(id) {
@@ -978,6 +993,7 @@ $('seg-control').onclick = () => showTab('control', 'left');
 
 $('wf').onchange = loadSpec;
 $('gen-btn').onclick = generate;
+$('job-cancel').onclick = cancelJob;
 $('gallery-toggle').onclick = toggleGallery;
 applyGalleryVisibility();
 $('viewer-close').onclick = closeViewer;
@@ -1212,8 +1228,11 @@ def build_spec(graph, lists):
     refs = sorted([f for f in fields if f["type"] in ("image", "audio")], key=natural)
     others = [f for f in fields if f["type"] not in ("image", "audio")]
     heavy = any(n.get("class_type", "").startswith(HEAVY_PREFIXES) for n in graph.values())
+    fp4 = any(isinstance(v, str) and "fp4" in v.lower()
+              for n in graph.values() for v in n.get("inputs", {}).values())
     return {"fields": others + refs, "sizes": latent_presets(graph),
-            "loras": lists.get("loras", []), "min_vram": 48 if heavy else 0}
+            "loras": lists.get("loras", []), "min_vram": 48 if heavy else 0,
+            "blackwell": fp4}
 
 
 def apply_values(graph, spec, values, size, job_id, rng):
@@ -1345,8 +1364,15 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 
     start = time.time()
     c = httpx.Client(base_url=GPU_URL, timeout=httpx.Timeout(60, connect=30), follow_redirects=True)
+
+    def cancelled() -> bool:
+        return bool((jobs.get(job_id) or {}).get("cancel"))
+
     update(status="waking", text="Starting GPU")
     while True:
+        if cancelled():
+            update(status="failed", text="Cancelled.")
+            return
         try:
             if c.get("/api/system_stats", timeout=170).status_code == 200:
                 break
@@ -1419,17 +1445,53 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
                    nodes_done=len(done_nodes & to_run) if total else None, nodes_total=total)
             last_push = time.time()
 
+    fails = 0
+    missing = 0
+
     def check_history():
+        nonlocal fails
         try:
-            h = c.get(f"/api/history/{prompt_id}").json()
+            resp = c.get(f"/api/history/{prompt_id}", timeout=30)
         except Exception:
+            fails += 1
             return None
-        return h.get(prompt_id)
+        if resp.status_code != 200:
+            fails += 1
+            return None
+        fails = 0
+        try:
+            return resp.json().get(prompt_id)
+        except ValueError:
+            return None
+
+    def still_queued() -> bool:
+        try:
+            q = c.get("/api/queue", timeout=30).json()
+        except Exception:
+            return True  # unknown: don't give up on this alone
+        items = (q.get("queue_running") or []) + (q.get("queue_pending") or [])
+        return any(len(it) > 1 and str(it[1]) == prompt_id for it in items)
 
     entry = None
     while True:
         if time.time() - start > 3300:
             update(status="failed", text="Stopped waiting after 55 minutes.")
+            return
+        if cancelled():
+            for path, body in (("/api/interrupt", None), ("/api/queue", {"delete": [prompt_id]})):
+                try:
+                    c.post(path, json=body, timeout=20)
+                except Exception:
+                    pass
+            update(status="failed", text="Cancelled. ComfyUI was told to stop this job.")
+            return
+        if fails >= 8:
+            update(status="failed", text="ComfyUI stopped responding mid-run. It most likely ran out of "
+                   "memory (GPU or RAM). Try a bigger GPU, or a shorter duration / smaller resolution.")
+            return
+        if missing >= 3:
+            update(status="failed", text="ComfyUI restarted and lost this job, most likely because it ran "
+                   "out of memory. Try a bigger GPU, or a shorter duration / smaller resolution.")
             return
         msg = None
         if ws is not None:
@@ -1466,8 +1528,9 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
                 node = str(node)
                 n = graph.get(node, {})
                 title = (n.get("_meta") or {}).get("title", "")
+                shown = pretty_label(title[1:]) if title.startswith("@") else title
                 prog.update(stage=friendly_stage(n.get("class_type", ""), title),
-                            node=title or n.get("class_type", ""), step=None, steps=None)
+                            node=shown or n.get("class_type", ""), step=None, steps=None)
                 done_nodes.add(node)
                 push(True)
             elif kind == "progress":
@@ -1486,6 +1549,8 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
         if ws is None or time.time() - last_history > 10:
             last_history = time.time()
             e = check_history()
+            if e is None and fails == 0 and ws is None:
+                missing = 0 if still_queued() else missing + 1
             if e:
                 st = e.get("status") or {}
                 if st.get("status_str") == "error":
@@ -1844,6 +1909,18 @@ def web():
             raise HTTPException(status_code=404)
         return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})
 
+    @api.post("/job/{job_id}/cancel", dependencies=[Depends(auth)])
+    def cancel_job(job_id: str):
+        if not SAFE_JOB.match(job_id):
+            raise HTTPException(status_code=404)
+        d = jobs.get(job_id)
+        if not d:
+            raise HTTPException(status_code=404)
+        d["cancel"] = True
+        d["text"] = "Cancelling"
+        jobs[job_id] = d
+        return {"ok": True}
+
     @api.get("/gallery", dependencies=[Depends(auth)])
     def gallery():
         try:
@@ -1935,6 +2012,7 @@ def web():
       <div><div id="job-text" class="status-text">Starting</div>
         <div id="job-sub" class="status-caption" hidden></div></div></div>
     <div id="job-bar" class="progress" hidden><div id="job-bar-fill" class="progress-fill"></div></div>
+    <button id="job-cancel" class="btn plain cancel-link" type="button" hidden>Cancel</button>
     <div id="job-results" class="results"></div>
   </section>
   <div class="title-row">
