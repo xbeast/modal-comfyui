@@ -114,3 +114,4 @@ models_ext += [{"url": "https://civitai.red/api/download/models/3356770?fileId=3
 models += [{"repo_id": "Noctaluna/Noct-Q-Uncensored-Qwen-Image-2.1", "filename": "NoctQ_V4_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "lodestones/Kroma", "filename": "kroma-v0.3.1-turbo-opd.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "RudySen/Krea2-Realism-Checkpoint", "filename": "Krea2Realism_V1.safetensors", "model_dir": "diffusion_models"}]
+models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
