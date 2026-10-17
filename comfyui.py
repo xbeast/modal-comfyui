@@ -415,7 +415,11 @@ def install_ext_plugin(image: modal.Image, plugin: dict) -> modal.Image:
     ext_deps = plugin.get("ext_deps") or []
     if ext_deps:
         image = image.uv_pip_install(ext_deps, extra_options="--no-deps") #, gpu=GPU_MODEL
-
+        
+    # Optional shell commands run inside the node folder after cloning
+    for cmd in plugin.get("commands") or []:
+        image = image.run_commands(f"cd {work_dir} && {cmd}")
+        
     return image
 
 
