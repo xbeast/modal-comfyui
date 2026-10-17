@@ -33,4 +33,5 @@ comfy_plugins_ext = [
     {"url": "https://github.com/obvpm/comfyui-obvpm.git"},
     {"url": "https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes.git"},
     {"url": "https://github.com/DemonGatanjieu/Anomalous_Model_Browser.git"},
+    {"url": "https://github.com/OpenMOSS/MOSS-Image.git", "requirements": ["requirements.txt"]},
 ]
