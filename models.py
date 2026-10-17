@@ -115,3 +115,4 @@ models += [{"repo_id": "Noctaluna/Noct-Q-Uncensored-Qwen-Image-2.1", "filename":
 models += [{"repo_id": "lodestones/Kroma", "filename": "kroma-v0.3.1-turbo-opd.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "RudySen/Krea2-Realism-Checkpoint", "filename": "Krea2Realism_V1.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
+models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "text_encoders/qwen3.5_9b_moss_image_sft_w4a8_gptq.safetensors", "model_dir": "text_encoders"}]
