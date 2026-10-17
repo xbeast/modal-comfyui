@@ -25,6 +25,9 @@ comfy_plugins_ext = [
     {"url": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git", "requirements": ["requirements.txt"]},
     {"url": "https://github.com/capitan01R/ComfyUI-Krea2T-Enhancer.git"},
 
+    # MOSS-Image
+    {"url": "https://github.com/OpenMOSS/MOSS-Image.git", "commands": ["python comfyui/install.py --comfy-root /root/comfy/ComfyUI"]},
+    
     # MiniMax H3
     {"url": "https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod.git"},
     {"url": "https://github.com/FranckyB/ComfyUI-H3RefModPicker.git"},
@@ -33,5 +36,4 @@ comfy_plugins_ext = [
     {"url": "https://github.com/obvpm/comfyui-obvpm.git"},
     {"url": "https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes.git"},
     {"url": "https://github.com/DemonGatanjieu/Anomalous_Model_Browser.git"},
-    {"url": "https://github.com/OpenMOSS/MOSS-Image.git", "requirements": ["requirements.txt"]},
 ]
