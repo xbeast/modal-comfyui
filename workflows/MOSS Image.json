@@ -30,8 +30,14 @@
   },
   "4": {
     "inputs": {
-      "text": ["10", 0],
-      "clip": ["2", 0]
+      "text": [
+        "10",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ]
     },
     "class_type": "CLIPTextEncode",
     "_meta": {
@@ -40,8 +46,14 @@
   },
   "5": {
     "inputs": {
-      "text": ["11", 0],
-      "clip": ["2", 0]
+      "text": [
+        "11",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ]
     },
     "class_type": "CLIPTextEncode",
     "_meta": {
@@ -83,7 +95,10 @@
       "single_layers": "22",
       "start_percent": 0,
       "end_percent": 1,
-      "model": ["15", 0]
+      "model": [
+        "15",
+        0
+      ]
     },
     "class_type": "SkipLayerGuidanceDiTSimple",
     "_meta": {
@@ -93,7 +108,10 @@
   "15": {
     "inputs": {
       "shift": 5,
-      "model": ["1", 0]
+      "model": [
+        "30",
+        0
+      ]
     },
     "class_type": "ModelSamplingSD3",
     "_meta": {
@@ -102,8 +120,14 @@
   },
   "17": {
     "inputs": {
-      "samples": ["24", 0],
-      "vae": ["3", 0]
+      "samples": [
+        "24",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
     },
     "class_type": "VAEDecode",
     "_meta": {
@@ -113,7 +137,10 @@
   "18": {
     "inputs": {
       "filename_prefix": "moss-image",
-      "images": ["17", 0]
+      "images": [
+        "17",
+        0
+      ]
     },
     "class_type": "SaveImage",
     "_meta": {
@@ -132,9 +159,18 @@
   "21": {
     "inputs": {
       "cfg": 3,
-      "model": ["13", 0],
-      "positive": ["4", 0],
-      "negative": ["5", 0]
+      "model": [
+        "13",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ]
     },
     "class_type": "CFGGuider",
     "_meta": {
@@ -155,7 +191,10 @@
       "scheduler": "sgm_uniform",
       "steps": 50,
       "denoise": 1,
-      "model": ["13", 0]
+      "model": [
+        "13",
+        0
+      ]
     },
     "class_type": "BasicScheduler",
     "_meta": {
@@ -164,15 +203,46 @@
   },
   "24": {
     "inputs": {
-      "noise": ["20", 0],
-      "guider": ["21", 0],
-      "sampler": ["22", 0],
-      "sigmas": ["23", 0],
-      "latent_image": ["6", 0]
+      "noise": [
+        "20",
+        0
+      ],
+      "guider": [
+        "21",
+        0
+      ],
+      "sampler": [
+        "22",
+        0
+      ],
+      "sigmas": [
+        "23",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ]
     },
     "class_type": "SamplerCustomAdvanced",
     "_meta": {
       "title": "SamplerCustomAdvanced"
+    }
+  },
+  "30": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "1",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "@Loras"
     }
   }
 }
