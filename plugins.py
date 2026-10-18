@@ -23,7 +23,7 @@ comfy_plugins_ext = [
 
     # Krea 2
     {"url": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git", "requirements": ["requirements.txt"]},
-    {"url": "https://github.com/capitan01R/ComfyUI-Krea2T-Enhancer.git"},
+    # {"url": "https://github.com/capitan01R/ComfyUI-Krea2T-Enhancer.git"},
 
     # MOSS-Image
     {"url": "https://github.com/OpenMOSS/MOSS-Image.git", "commands": ["python comfyui/install.py --comfy-root /root/comfy/ComfyUI"]},
