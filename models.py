@@ -118,3 +118,4 @@ models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "diffusion_mod
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "text_encoders/qwen3.5_9b_moss_image_sft_w4a8_gptq.safetensors", "model_dir": "text_encoders"}]
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "vae/moss_image_vae_bf16.safetensors", "model_dir": "vae"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v1.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "alienmafio/moss-image", "filename": "MossImage_LoRA_step_3000.safetensors", "model_dir": "loras"}]
