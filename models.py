@@ -117,3 +117,4 @@ models += [{"repo_id": "RudySen/Krea2-Realism-Checkpoint", "filename": "Krea2Rea
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "text_encoders/qwen3.5_9b_moss_image_sft_w4a8_gptq.safetensors", "model_dir": "text_encoders"}]
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "vae/moss_image_vae_bf16.safetensors", "model_dir": "vae"}]
+models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v1.safetensors", "model_dir": "loras"}]
