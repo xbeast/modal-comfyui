@@ -5,7 +5,6 @@ comfy_plugins = [
     "ComfyUI-Crystools",
 
     # Krea 2 + shared
-    "rgthree-comfy",
     "comfyui-impact-pack",
     "comfyui-impact-subpack",
     "comfyui-custom-scripts",
@@ -20,6 +19,7 @@ comfy_plugins = [
 
 comfy_plugins_ext = [
     {"url": "https://github.com/Echoflare/ComfyUI-Reverse-Proxy-Fix.git"},
+    {"url": "https://github.com/rgthree/rgthree-comfy.git"},
 
     # Krea 2
     {"url": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git", "requirements": ["requirements.txt"]},
