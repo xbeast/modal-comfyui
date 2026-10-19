@@ -121,3 +121,4 @@ models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v1.safete
 models += [{"repo_id": "alienmafio/moss-image", "filename": "MossImage_LoRA_step_3000.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "axiomofmind/Moss-image-nsfw-uncensored-lora", "filename": "pytorch_lora_weights.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2_000004500.safetensors", "model_dir": "loras"}]
