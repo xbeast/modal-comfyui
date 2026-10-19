@@ -119,3 +119,4 @@ models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "text_encoders
 models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "vae/moss_image_vae_bf16.safetensors", "model_dir": "vae"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v1.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "MossImage_LoRA_step_3000.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "axiomofmind/Moss-image-nsfw-uncensored-lora", "filename": "pytorch_lora_weights.safetensors", "model_dir": "loras"}]
