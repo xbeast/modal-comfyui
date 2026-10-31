@@ -329,6 +329,22 @@
       "ref_images.ref_image_4": [
         "5716",
         0
+      ],
+      "ref_images.ref_image_5": [
+        "5723",
+        0
+      ],
+      "ref_images.ref_image_6": [
+        "5724",
+        0
+      ],
+      "ref_images.ref_image_7": [
+        "5725",
+        0
+      ],
+      "ref_images.ref_image_8": [
+        "5726",
+        0
       ]
     },
     "class_type": "MiniMaxH3ReferenceToVideo",
@@ -423,6 +439,42 @@
     "class_type": "Power Lora Loader (rgthree)",
     "_meta": {
       "title": "@MMLoras"
+    }
+  },
+  "5723": {
+    "inputs": {
+      "image": "photo_2026-08-11_08-44-28.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage6"
+    }
+  },
+  "5724": {
+    "inputs": {
+      "image": "photo_2026-08-11_08-44-28.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage7"
+    }
+  },
+  "5725": {
+    "inputs": {
+      "image": "photo_2026-08-11_08-44-28.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage8"
+    }
+  },
+  "5726": {
+    "inputs": {
+      "image": "photo_2026-08-11_08-44-28.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@MMImage9"
     }
   }
 }
