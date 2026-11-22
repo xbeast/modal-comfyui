@@ -121,3 +121,4 @@ models += [{"repo_id": "axiomofmind/Moss-image-nsfw-uncensored-lora", "filename"
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2_000004500.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "Sentinel7/h3", "filename": "1406452/3269347/BreastGrab-H3_minimaxh3_3267477_epoch_6.safetensors", "model_dir": "loras"}]
+models += [{"repo_id": "Sentinel7/h3", "filename": "1803312/3444113/spooning-sex-mh3-e34-az420.safetensors", "model_dir": "loras"}]
