@@ -1122,7 +1122,7 @@ def model_lists(models_src: str) -> dict:
         if not isinstance(e, dict) or "filename" not in e or "model_dir" not in e:
             continue
         top, _, sub = e["model_dir"].partition("/")
-        name = e["filename"].split("/")[-1]
+        name = (e.get("local_name") or e["filename"]).split("/")[-1]
         out.setdefault(top, set()).add(f"{sub}/{name}" if sub else name)
     return {k: sorted(v, key=str.lower) for k, v in out.items()}
 

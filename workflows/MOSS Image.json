@@ -4,24 +4,25 @@
       "unet_name": "moss_image_sft_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
-    "class_type": "MOSSImageUNETLoader",
+    "class_type": "UNETLoader",
     "_meta": {
-      "title": "MOSS-Image Load Diffusion Model"
+      "title": "@Model"
     }
   },
   "2": {
     "inputs": {
-      "clip_name": "qwen3.5_9b_moss_image_sft_w4a8_gptq.safetensors",
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
       "device": "default"
     },
-    "class_type": "MOSSImageCLIPLoader",
+    "class_type": "CLIPLoader",
     "_meta": {
-      "title": "MOSS-Image Load Qwen3.5"
+      "title": "Load CLIP"
     }
   },
   "3": {
     "inputs": {
-      "vae_name": "moss_image_vae_bf16.safetensors"
+      "vae_name": "flux2-vae.safetensors"
     },
     "class_type": "VAELoader",
     "_meta": {
@@ -94,28 +95,15 @@
       "double_layers": "",
       "single_layers": "22",
       "start_percent": 0,
-      "end_percent": 1,
+      "end_percent": 0.5,
       "model": [
-        "15",
+        "30",
         0
       ]
     },
     "class_type": "SkipLayerGuidanceDiTSimple",
     "_meta": {
       "title": "Uncond skip (empty = off)"
-    }
-  },
-  "15": {
-    "inputs": {
-      "shift": 5,
-      "model": [
-        "30",
-        0
-      ]
-    },
-    "class_type": "ModelSamplingSD3",
-    "_meta": {
-      "title": "Official Flow sigma shift"
     }
   },
   "17": {
@@ -158,7 +146,7 @@
   },
   "21": {
     "inputs": {
-      "cfg": 3,
+      "cfg": 2.5,
       "model": [
         "13",
         0
@@ -179,7 +167,7 @@
   },
   "22": {
     "inputs": {
-      "sampler_name": "euler"
+      "sampler_name": "er_sde"
     },
     "class_type": "KSamplerSelect",
     "_meta": {
@@ -188,8 +176,8 @@
   },
   "23": {
     "inputs": {
-      "scheduler": "sgm_uniform",
-      "steps": 50,
+      "scheduler": "simple",
+      "steps": 25,
       "denoise": 1,
       "model": [
         "13",

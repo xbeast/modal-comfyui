@@ -16,7 +16,7 @@ MAXTIME = int(os.getenv("MODAL_MAXTIME", "3600")) # stream & websocket max lifet
 IDLETIME = int(os.getenv("MODAL_IDLETIME", "60")) # spin down on idle timeout
 WAITTIME = int(os.getenv("MODAL_WAITTIME", "20")) # wait time to finished progressbar animation when inference is done (ie. VHS save video node)
 MAXSTARTTIME = int(os.getenv("MODAL_MAXSTARTTIME", "300")) # ComfyUI & it's custom nodes initialization/startup timeout
-COMFY_VER = os.getenv("COMFY_VER") # ComfyUI version to install (default won't pinned to a specific version, which use the latest commit)
+COMFY_VER = os.getenv("COMFY_VER", "0.46.0") # ComfyUI version to install (pinned: 0.46.0 adds native MOSS-Image; set COMFY_VER="latest" to float)
 COMFYGPU_ARGS = os.getenv("COMFYGPU_ARGS", "") # additional ComfyUI arguments on GPU instance
 COMFYMIX_ARGS = os.getenv("COMFYMIX_ARGS", "") # additional ComfyUI arguments for ComfyMix instance
 JOBS_CUTOFFTIME = int(os.getenv("JOBS_CUTOFFTIME", "86400")) # completed jobs history cutoff (ie. only shows jobs from the last 24 hours)
@@ -41,7 +41,7 @@ def update_vars_from_env():
     IDLETIME = int(os.getenv("MODAL_IDLETIME", "60"))
     WAITTIME = int(os.getenv("MODAL_WAITTIME", "20"))
     MAXSTARTTIME = int(os.getenv("MODAL_MAXSTARTTIME", "300"))
-    COMFY_VER = os.getenv("COMFY_VER")
+    COMFY_VER = os.getenv("COMFY_VER", "0.46.0")
     COMFYGPU_ARGS = os.getenv("COMFYGPU_ARGS", "")
     COMFYMIX_ARGS = os.getenv("COMFYMIX_ARGS", "")
     JOBS_CUTOFFTIME = int(os.getenv("JOBS_CUTOFFTIME", "86400"))
@@ -124,6 +124,7 @@ def hf_download(
     repo_id: str,
     filename: str,
     model_dir: str = "checkpoints",
+    local_name: str | None = None,
 ):
     import os
     import subprocess
@@ -140,7 +141,7 @@ def hf_download(
 
     target_dir = resolve_model_dir(model_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-    local_filename = Path(filename).name
+    local_filename = local_name or Path(filename).name
     target_path = target_dir / local_filename
     if target_path.exists() or target_path.is_symlink():
         target_path.unlink()
@@ -268,7 +269,7 @@ def download_all():
     from models import models, models_ext
     
     for model in models:
-        hf_download(model["repo_id"], model["filename"], model["model_dir"])
+        hf_download(model["repo_id"], model["filename"], model["model_dir"], model.get("local_name"))
 
     for model in models_ext:
         download_external_model(model["url"], model["filename"], model["model_dir"])

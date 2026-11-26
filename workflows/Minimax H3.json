@@ -57,7 +57,7 @@
   "5634": {
     "inputs": {
       "scheduler": "simple",
-      "steps": 15,
+      "steps": 8,
       "denoise": 1,
       "model": [
         "5642",
@@ -151,7 +151,7 @@
   },
   "5644": {
     "inputs": {
-      "sampler_name": "euler"
+      "sampler_name": "res_multistep"
     },
     "class_type": "KSamplerSelect",
     "_meta": {
@@ -205,7 +205,7 @@
   },
   "5653": {
     "inputs": {
-      "unet_name": "fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+      "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -220,7 +220,7 @@
       "min_seq_len": 8192,
       "dense_last_steps": 0,
       "protect_audio": true,
-      "enabled": true,
+      "enabled": false,
       "dense_steps": "0",
       "dense_backend": "comfy_kitchen",
       "disable_fp16_accum": true,
@@ -420,6 +420,11 @@
       "PowerLoraLoaderHeaderWidget": {
         "type": "PowerLoraLoaderHeaderWidget"
       },
+      "➕ Add Lora": "",
+      "model": [
+        "5512",
+        0
+      ],
       "lora_1": {
         "on": true,
         "lora": "MMH3_cgrl_ride.safetensors",
@@ -430,11 +435,11 @@
         "lora": "minimax_h3_real_movements.safetensors",
         "strength": 1
       },
-      "➕ Add Lora": "",
-      "model": [
-        "5512",
-        0
-      ]
+      "lora_3": {
+        "on": true,
+        "lora": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "strength": 1.0
+      }
     },
     "class_type": "Power Lora Loader (rgthree)",
     "_meta": {

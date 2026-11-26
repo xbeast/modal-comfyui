@@ -4,8 +4,10 @@ models = [
     {"repo_id": "Comfy-Org/Qwen-Image-2.1", "filename": "text_encoders/qwen3vl_8b_int8_convrot.safetensors", "model_dir": "text_encoders"},
     {"repo_id": "Comfy-Org/Qwen-Image-2.1", "filename": "vae/qwen_image_2.1_vae_bf16.safetensors", "model_dir": "vae"},
 
-    # --- Krea 2: diffusion model ---
-    {"repo_id": "Kutches/Kr3a", "filename": "krea2_raw_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
+
+    # --- Krea 2: diffusion models (official Comfy-Org, 2026-11 upgrade; replaces Kutches/Kr3a fp8) ---
+    {"repo_id": "Comfy-Org/Krea-2", "filename": "diffusion_models/krea2_raw_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/Krea-2", "filename": "diffusion_models/krea2_turbo_int8_convrot.safetensors", "model_dir": "diffusion_models"},
 
     # --- Krea 2: text encoders ---
     {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_4b_fp8_scaled.safetensors", "model_dir": "text_encoders"},
@@ -52,7 +54,9 @@ models_ext = [
 
 # --- MiniMax H3 (native stack) ---
 models += [
-    {"repo_id": "FastVideo/FastVideo-FastH3-Comfy", "filename": "diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    # 2026-11 upgrade: official ref2va + top community finetune (replaces FastVideo FastH3 8-step v2)
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "WarmBloodAban/Minimax-h3_Singularity", "filename": "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "model_dir": "text_encoders"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_video_vae_fp16.safetensors", "model_dir": "vae"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_audio_vae_fp32.safetensors", "model_dir": "vae"},
@@ -114,12 +118,55 @@ models_ext += [{"url": "https://civitai.red/api/download/models/3356770?fileId=3
 models += [{"repo_id": "Noctaluna/Noct-Q-Uncensored-Qwen-Image-2.1", "filename": "NoctQ_V4_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "lodestones/Kroma", "filename": "kroma-v0.3.1-turbo-opd.safetensors", "model_dir": "diffusion_models"}]
 models += [{"repo_id": "RudySen/Krea2-Realism-Checkpoint", "filename": "Krea2Realism_V1.safetensors", "model_dir": "diffusion_models"}]
-models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"}]
-models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "text_encoders/qwen3.5_9b_moss_image_sft_w4a8_gptq.safetensors", "model_dir": "text_encoders"}]
-models += [{"repo_id": "nif0/MOSS-Image-SFT-ComfyUI", "filename": "vae/moss_image_vae_bf16.safetensors", "model_dir": "vae"}]
 models += [{"repo_id": "axiomofmind/Moss-image-nsfw-uncensored-lora", "filename": "pytorch_lora_weights.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "alienmafio/moss-image", "filename": "prat_moss_v2_000004500.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "Sentinel7/h3", "filename": "1406452/3269347/BreastGrab-H3_minimaxh3_3267477_epoch_6.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "Sentinel7/h3", "filename": "1803312/3444113/spooning-sex-mh3-e34-az420.safetensors", "model_dir": "loras"}]
 models += [{"repo_id": "f23gg/Krea-2-NSFW-V5", "filename": "Verite_realism.safetensors", "model_dir": "loras"}]
+
+# =====================================================================
+# 2026-11 model-family upgrade (Krea 2 / MiniMax H3 / MOSS-Image)
+# =====================================================================
+
+# --- MOSS-Image: official Comfy-Org native stack (replaces nif0/MOSS-Image-SFT-ComfyUI) ---
+# Needs ComfyUI with native MOSS support (>= 0.43.0; comfyui.py pins 0.46.0).
+models += [
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "MATLOWAI/MOSS-Image-SFT-DeBand-int8", "filename": "moss_image_sft_deband_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "text_encoders/qwen3.5_9b_int8_convrot.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "vae/flux2-vae.safetensors", "model_dir": "vae"},
+]
+
+# --- Krea 2: new LoRAs ---
+models += [
+    {"repo_id": "lvladikov/Krea2-Turbo-Distill-4step-LoRA", "filename": "krea2_turbo_4step_rank_64_lora_comfyui.safetensors", "model_dir": "loras"},
+    {"repo_id": "gokaygokay/Krea-2-Realism-LoRA", "filename": "krea2_realism_lora.safetensors", "model_dir": "loras"},
+    {"repo_id": "RudySen/Krea2-realism-V2", "filename": "Krea2-realism-V2.safetensors", "model_dir": "loras"},
+]
+models += [
+    {"repo_id": "Comfy-Org/Krea-2", "filename": f"loras/krea2_{n}.safetensors", "model_dir": "loras"}
+    for n in ("style_reference", "darkbrush", "dotmatrix", "kidsdrawing", "neondrip",
+              "rainywindow", "retroanime", "softwatercolor", "sunsetblur", "vintagetarot")
+]
+
+# --- MiniMax H3: new LoRAs + official effect embeddings ---
+models += [
+    {"repo_id": "lightx2v/Minimax-h3-Turbo", "filename": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "lightx2v/Minimax-h3-Turbo", "filename": "minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "loras/pika_h3_flex_ref2va_v1_bf16.safetensors", "model_dir": "loras"},
+]
+models += [
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": f"embeddings/minimaxh3_{n}.safetensors", "model_dir": "embeddings"}
+    for n in ("art_is_explosion", "blooming_flowers", "bullet_time", "dark_magic", "fire_breath",
+              "four_seasons", "kiss_camera", "spiral_ascent", "storm_magic", "truman_show")
+]
+
+# --- MOSS-Image: new LoRAs ---
+models += [
+    {"repo_id": "lodestones/MOSS-Image-SFT-8-steps-dmd", "filename": "lora.safetensors", "model_dir": "loras",
+     "local_name": "moss_image_sft_8step_dmd_lora.safetensors"},
+    {"repo_id": "axiomofmind/Moss-image-beauty-lora", "filename": "MOSS-Image-Beauty-LoRA-ComfyUI.safetensors", "model_dir": "loras"},
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "loras/moss_image_edit_lora_rank_64_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "thedeoxen/MOSS-Image-pose-control-lora", "filename": "moss_image_sft_pose_control_lora.safetensors", "model_dir": "loras"},
+]
