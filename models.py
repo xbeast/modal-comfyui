@@ -170,3 +170,13 @@ models += [
     {"repo_id": "Comfy-Org/MOSS-Image", "filename": "loras/moss_image_edit_lora_rank_64_bf16.safetensors", "model_dir": "loras"},
     {"repo_id": "thedeoxen/MOSS-Image-pose-control-lora", "filename": "moss_image_sft_pose_control_lora.safetensors", "model_dir": "loras"},
 ]
+
+# --- Sulphur-3 (SulphurAI/Sulphur-3): uncensored MiniMax H3 finetune, fl2va (T2V / first-frame I2V) ---
+# Full bf16 (40 GB); used by workflows/Sulphur 3*.json. s3_raw_lora = Sulphur without its RL lora,
+# meant for the official fl2va base (redundant on top of sulphur3_bf16).
+models += [
+    {"repo_id": "SulphurAI/Sulphur-3", "filename": "s3.safetensors", "model_dir": "diffusion_models",
+     "local_name": "sulphur3_bf16.safetensors"},
+    {"repo_id": "SulphurAI/Sulphur-3", "filename": "s3_raw_lora.safetensors", "model_dir": "loras",
+     "local_name": "sulphur3_raw_lora.safetensors"},
+]
