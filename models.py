@@ -216,3 +216,15 @@ models += [
     {"repo_id": "Sentinel7/minimax-h3-image", "filename": "3052536/3471708/Novarchi_H3Image_BreastSizeSlider_v1_step800.safetensors", "model_dir": "loras"},
     {"repo_id": "Sentinel7/minimax-h3-image", "filename": "380283/3482304/deepthroat_v1.safetensors", "model_dir": "loras"},
 ]
+
+# --- Ideogram 4.0 (native in ComfyUI 0.46.0; non-commercial weights licence) ---
+# DiT: fp8_scaled = direct repackage of Ideogram's own fp8 release (no bf16 was published).
+# Sampling needs BOTH the conditional and the unconditional transformer (DualModelGuider).
+# Text encoder: stock Qwen3-VL-8B at full bf16. In the panel workflow it also writes the
+# JSON caption from a plain prompt (magic prompt), so no extra LLM is needed.
+# VAE: flux2-vae.safetensors, already downloaded above for MOSS-Image (identical file).
+models += [
+    {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_unconditional_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_8b_bf16.safetensors", "model_dir": "text_encoders"},
+]
