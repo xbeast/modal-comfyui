@@ -630,7 +630,11 @@ function renderForm(saved) {
       refs.push({ key, get: () => s.value });
     } else if (f.type === 'number') {
       const i = el('input', 'num');
-      i.type = 'number'; i.step = f.integer ? '1' : 'any'; i.value = saved[key] ?? f.value;
+      i.type = 'number'; i.step = f.step ? String(f.step) : f.integer ? '1' : 'any'; i.value = saved[key] ?? f.value;
+      if (f.step) i.addEventListener('change', () => {
+        const n = Number(i.value);
+        if (Number.isFinite(n)) i.value = Math.max(f.step, Math.round(n / f.step) * f.step);
+      });
       setCard.appendChild(inlineRow(f.label, i));
       refs.push({ key, get: () => i.value });
     } else if (f.type === 'text') {
@@ -1162,6 +1166,7 @@ def latent_presets(graph):
 
 SEED_KEYS = ("seed", "noise_seed")
 HEAVY_PREFIXES = ("MiniMaxH3",)  # workflows that need a 48 GB+ GPU
+SIZE_STEP_PREFIXES = ("MiniMaxH3",)  # width/height must be multiples of 32
 INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
               "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a")}
 
@@ -1222,6 +1227,8 @@ def build_spec(graph, lists):
                     f.update(type="switch", value=v)
                 elif isinstance(v, (int, float)):
                     f.update(type="number", value=v, integer=isinstance(v, int))
+                    if ct.startswith(SIZE_STEP_PREFIXES) and key in ("width", "height"):
+                        f["step"] = 32  # 16x VAE + 2x2 patches: other sizes crash the sampler
                 elif key in NAME_INPUT_FOLDERS:
                     opts = list(lists.get(NAME_INPUT_FOLDERS[key], []))
                     if v and v not in opts:
@@ -1293,7 +1300,10 @@ def apply_values(graph, spec, values, size, job_id, rng):
                 if isinstance(old, bool):
                     ins[f["input"]] = bool(val)
                 elif isinstance(old, int):
-                    ins[f["input"]] = int(float(val))
+                    n = int(float(val))
+                    if f.get("step"):
+                        n = max(f["step"], round(n / f["step"]) * f["step"])
+                    ins[f["input"]] = n
                 elif isinstance(old, float):
                     ins[f["input"]] = float(val)
                 else:
