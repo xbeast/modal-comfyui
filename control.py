@@ -535,7 +535,7 @@ function loraRowEl(field, r, optionList, container) {
 
 function refRowEl(f, prev) {
   const isAudio = f.type === 'audio';
-  let state = Object.assign({ mode: 'keep', id: '', name: '' }, prev || {});
+  let state = Object.assign({ mode: f.current ? 'keep' : 'off', id: '', name: '' }, prev || {});
   const row = el('div', 'row ref-row');
   const thumb = el('div', 'ref-thumb');
   const main = el('div', 'ref-main');
@@ -1283,8 +1283,8 @@ def apply_values(graph, spec, values, size, job_id, rng):
                 ins[f["input"]] = rng.randint(0, 2**48)
         elif t in ("image", "audio"):
             mode = (val or {}).get("mode", "keep") if isinstance(val, dict) else "keep"
-            if mode == "off":
-                remove_nodes.add(f["node"])
+            if mode == "off" or (mode == "keep" and not f.get("current")):
+                remove_nodes.add(f["node"])  # off, or nothing saved to keep
             elif mode == "upload" and SAFE_INPUT.match(str(val.get("id", ""))):
                 uploads.append({"node": f["node"], "input": t, "id": val["id"]})
         elif val is not None and "input" in f:

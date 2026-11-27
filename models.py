@@ -180,3 +180,39 @@ models += [
     {"repo_id": "SulphurAI/Sulphur-3", "filename": "s3_raw_lora.safetensors", "model_dir": "loras",
      "local_name": "sulphur3_raw_lora.safetensors"},
 ]
+
+# =====================================================================
+# MiniMax H3 Image (2026-11): 33B text-to-image + multi-reference edit, 6-step distilled, no CFG.
+# Native in ComfyUI >= 0.45 (MiniMaxH3ImageConditioning). Used by workflows/MiniMax H3 Image*.json
+# =====================================================================
+models += [
+    # Official Comfy-Org repack. int8_convrot = Comfy-recommended format on cu130 / L40S (bf16 is 40 GB, w4a8 loses detail)
+    {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "vae/minimax_h3_image_vae_fp16.safetensors", "model_dir": "vae"},
+    # Text encoder: same Qwen3-VL 32B as H3 video. int8 is the template default and runs natively on L40S;
+    # the nvfp4 file already in this list (Comfy-Org/MiniMax-H3, identical bytes) is the smaller Blackwell option.
+    {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "model_dir": "text_encoders"},
+    # Prompt enhancers for the "Enhance Prompt" switch (9B = template default, 27B = official H3-Image-PE, best quality)
+    {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "text_encoders/qwen3.8_27b_minimax_h3_image_pe_w4a8_gptq.safetensors", "model_dir": "text_encoders"},
+]
+
+# --- MiniMax H3 Image: LoRAs ---
+models += [
+    # speed: true 2-step (pDMD 2-NFE), ComfyUI layout. Steps 2, strength 1.0
+    {"repo_id": "akhaliq/minimax-h3-image-pdmd-2step", "filename": "minimax_h3_pdmd_2nfe_comfyui.safetensors", "model_dir": "loras"},
+    # style / realism: Seedream-like cinematic photo look. Trigger "seedreamstyle." at prompt start, 1.0
+    {"repo_id": "Nebsh/Seedreamstyle-H3-6K", "filename": "Seedreamstyle_H3_Resume_6K.safetensors", "model_dir": "loras"},
+    # selfie view change + object/art fusion (siraxe). fusion v0.3 at 0.4-0.8
+    {"repo_id": "siraxe/H3_Image_experiments", "filename": "h3i_test_selfie_1112_ep7_0.3383.safetensors", "model_dir": "loras"},
+    {"repo_id": "siraxe/H3_Image_experiments", "filename": "h3i_fusion_v0.3.safetensors", "model_dir": "loras"},
+    # edit LoRAs (use the "MiniMax H3 Image Edit" workflow)
+    {"repo_id": "akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA", "filename": "h3_image_character_swap_v1.safetensors", "model_dir": "loras"},
+    {"repo_id": "supermansundies/Minimax-H3-Image-Pose-Transfer-Lora", "filename": "minimax-h3-image_pose-transfer_v2.safetensors", "model_dir": "loras"},
+    {"repo_id": "ausboss/MiniMax-H3-Image-Outpaint-LoRA", "filename": "minimax-h3-image-outpaint.safetensors", "model_dir": "loras"},
+    # NSFW
+    {"repo_id": "Tadness/FullNude", "filename": "FullNude.safetensors", "model_dir": "loras", "local_name": "h3i_FullNude.safetensors"},
+    {"repo_id": "Sentinel7/minimax-h3-image", "filename": "2904630/3474852/big_naturals_v1.safetensors", "model_dir": "loras"},
+    {"repo_id": "Sentinel7/minimax-h3-image", "filename": "3052536/3471708/Novarchi_H3Image_BreastSizeSlider_v1_step800.safetensors", "model_dir": "loras"},
+    {"repo_id": "Sentinel7/minimax-h3-image", "filename": "380283/3482304/deepthroat_v1.safetensors", "model_dir": "loras"},
+]
