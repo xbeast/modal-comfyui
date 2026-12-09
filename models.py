@@ -234,3 +234,11 @@ models += [
     {"repo_id": "Comfy-Org/SeedVR2", "filename": "diffusion_models/seedvr2_3b_int8_convrot.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/SeedVR2", "filename": "vae/seedvr2_ema_vae_fp16.safetensors", "model_dir": "vae"},
 ]
+
+# --- Kandinsky ImageSR 2.0 Prune 2.7B (LVNodes + Kandinsky ImageSR Video nodes): video/image upscaling ---
+# One-step tiled upscaler working in FLUX.1's latent space, hence FLUX.1's VAE (ae.safetensors;
+# Comfy-Org's ungated copy). Full bf16 file (4.3 GB); an int8_convrot one (2.2 GB) exists for small GPUs.
+models += [
+    {"repo_id": "lvladikov/Kandinsky-ImageSR-2.0-Prune-2.7B", "filename": "kandinsky_imagesr_2.0_2.7B.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/z_image_turbo", "filename": "split_files/vae/ae.safetensors", "model_dir": "vae"},
+]

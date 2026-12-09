@@ -1,0 +1,89 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Image"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "4": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Upscale [2x=2|4x=4|Detail only (same size)=1]"
+    },
+    "inputs": {
+      "value": 2
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Creativity [Low (closest to the source)=2|Medium=4|High (more invented detail)=6]"
+    },
+    "inputs": {
+      "value": 4
+    }
+  },
+  "7": {
+    "class_type": "LVKandinskySRModel",
+    "_meta": {
+      "title": "Load Kandinsky ImageSR 2.7B"
+    },
+    "inputs": {
+      "transformer": "kandinsky_imagesr_2.0_2.7B.safetensors",
+      "precision": "bfloat16"
+    }
+  },
+  "8": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load FLUX.1 VAE"
+    },
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "9": {
+    "class_type": "LVKandinskySRUpscale",
+    "_meta": {
+      "title": "Upscaling"
+    },
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "vae": [
+        "8",
+        0
+      ],
+      "image": [
+        "1",
+        0
+      ],
+      "upscale_by": [
+        "4",
+        0
+      ],
+      "creativity": [
+        "6",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    },
+    "inputs": {
+      "images": [
+        "9",
+        0
+      ],
+      "filename_prefix": "upscaled"
+    }
+  }
+}

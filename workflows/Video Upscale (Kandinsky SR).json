@@ -1,0 +1,168 @@
+{
+  "1": {
+    "class_type": "LoadVideo",
+    "_meta": {
+      "title": "@Video"
+    },
+    "inputs": {
+      "file": ""
+    }
+  },
+  "2": {
+    "class_type": "GetVideoComponents",
+    "_meta": {
+      "title": "Get Video Components"
+    },
+    "inputs": {
+      "video": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "$Segment"
+    },
+    "inputs": {
+      "image": [
+        "2",
+        0
+      ],
+      "batch_index": 0,
+      "length": 4096
+    }
+  },
+  "4": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Resolution [720p=720|1080p=1080|1440p=1440|4K (2160p)=2160]"
+    },
+    "inputs": {
+      "value": 1080
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "$Height"
+    },
+    "inputs": {
+      "value": 1080
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Creativity [Low (closest to the source)=2|Medium=4|High (more invented detail)=6]"
+    },
+    "inputs": {
+      "value": 4
+    }
+  },
+  "7": {
+    "class_type": "LVKandinskySRModel",
+    "_meta": {
+      "title": "Load Kandinsky ImageSR 2.7B"
+    },
+    "inputs": {
+      "transformer": "kandinsky_imagesr_2.0_2.7B.safetensors",
+      "precision": "bfloat16"
+    }
+  },
+  "8": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load FLUX.1 VAE"
+    },
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "9": {
+    "class_type": "KandinskyImageSRUniversal",
+    "_meta": {
+      "title": "Upscaling"
+    },
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "vae": [
+        "8",
+        0
+      ],
+      "image": [
+        "3",
+        0
+      ],
+      "fps_mode": "Custom",
+      "custom_fps": [
+        "2",
+        2
+      ],
+      "upscale_by": 4,
+      "output_size": "Specified output height",
+      "target_height": "Custom",
+      "custom_height": [
+        "5",
+        0
+      ],
+      "creativity": [
+        "6",
+        0
+      ],
+      "overlap_preset": "Balanced (default)",
+      "custom_overlap": 0.0625,
+      "acceleration": "Compatibility mode",
+      "allow_dependency_setup": false
+    }
+  },
+  "10": {
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "$Trim"
+    },
+    "inputs": {
+      "image": [
+        "9",
+        0
+      ],
+      "batch_index": 0,
+      "length": 4096
+    }
+  },
+  "11": {
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Create Video"
+    },
+    "inputs": {
+      "images": [
+        "10",
+        0
+      ],
+      "fps": [
+        "2",
+        2
+      ]
+    }
+  },
+  "12": {
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save Video"
+    },
+    "inputs": {
+      "video": [
+        "11",
+        0
+      ],
+      "filename_prefix": "upscaled",
+      "format": "mp4",
+      "format.codec": "h264"
+    }
+  }
+}

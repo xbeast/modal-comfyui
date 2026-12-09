@@ -1485,6 +1485,18 @@ def plan_segments(frames: int, out_pixels: float) -> list:
     return parts
 
 
+def output_height(w: int, h: int, shorter: int) -> int:
+    """Output height that makes the shorter side `shorter` ($Height nodes), nudged so the
+    height and the width derived from it (round(w * height / h)) are both even for h264."""
+    height = round(shorter * h / max(1, min(w, h)))
+    height += height % 2
+    for _ in range(8):
+        if round(w * height / h) % 2 == 0:
+            break
+        height += 2
+    return height
+
+
 @app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=6 * 3600)
 def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
     import shutil
@@ -1759,6 +1771,9 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
         res_node = next((nid for nid, n in graph.items() if _title(n).startswith("@Resolution")), None)
         target = int(graph[res_node]["inputs"].get("value", 1080)) if res_node else 1080
         scale = target / max(1, min(info["w"], info["h"]))
+        height_node = find_titled(graph, "$Height")
+        if height_node:  # upscalers that are told an output height rather than fed resized frames
+            graph[height_node]["inputs"]["value"] = output_height(info["w"], info["h"], target)
         parts = plan_segments(frames, info["w"] * info["h"] * scale * scale)
         part_files = []
         for i, (lo, n_load, off, n_keep) in enumerate(parts, start=1):

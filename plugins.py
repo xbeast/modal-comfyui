@@ -35,4 +35,14 @@ comfy_plugins_ext = [
     {"url": "https://github.com/obvpm/comfyui-obvpm.git"},
     {"url": "https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes.git"},
     {"url": "https://github.com/DemonGatanjieu/Anomalous_Model_Browser.git"},
+
+    # Kandinsky ImageSR Video (video/image upscaling). It drives the LVNodes pack
+    # "ComfyUI-Kandinsky-ImageSR", which is only published as a folder of the model's
+    # Hugging Face repo, so that folder is fetched next to it.
+    {"url": "https://github.com/jerg-git/ComfyUI-Kandinsky-ImageSR-Video.git", "commands": [
+        "python -c \"from huggingface_hub import snapshot_download as d; "
+        "d('lvladikov/Kandinsky-ImageSR-2.0-Prune-2.7B', allow_patterns='comfyui/ComfyUI-Kandinsky-ImageSR/*', local_dir='/tmp/lvnodes')\" "
+        "&& cp -r /tmp/lvnodes/comfyui/ComfyUI-Kandinsky-ImageSR ../ComfyUI-Kandinsky-ImageSR "
+        "&& test -f ../ComfyUI-Kandinsky-ImageSR/__init__.py && rm -rf /tmp/lvnodes",
+    ]},
 ]
