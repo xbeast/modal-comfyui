@@ -22,7 +22,6 @@ comfy_plugins_ext = [
     {"url": "https://github.com/rgthree/rgthree-comfy.git"},
 
     # Krea 2
-    {"url": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git", "requirements": ["requirements.txt"]},
     # {"url": "https://github.com/capitan01R/ComfyUI-Krea2T-Enhancer.git"},
 
     # MOSS-Image

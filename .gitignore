@@ -13,3 +13,6 @@ wheels/
 
 # Workflow
 workflow_api.json
+# Secrets
+secrets.env
+*.env

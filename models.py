@@ -228,3 +228,9 @@ models += [
     {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_unconditional_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_8b_bf16.safetensors", "model_dir": "text_encoders"},
 ]
+
+# --- SeedVR2 3B (native ComfyUI nodes): video/image upscaling ---
+models += [
+    {"repo_id": "Comfy-Org/SeedVR2", "filename": "diffusion_models/seedvr2_3b_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/SeedVR2", "filename": "vae/seedvr2_ema_vae_fp16.safetensors", "model_dir": "vae"},
+]

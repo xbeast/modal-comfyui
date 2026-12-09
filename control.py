@@ -21,12 +21,18 @@ import urllib.parse
 import modal
 
 app = modal.App("comfy-control")
-image = modal.Image.debian_slim(python_version="3.12").pip_install(
-    "fastapi[standard]", "httpx", "websockets"
+# PANEL_BRANCH / PANEL_GPU_URL let a test copy (modal serve) read a branch and talk to a
+# test ComfyUI; they are baked into the image so the container sees the same values.
+BRANCH = os.getenv("PANEL_BRANCH", "main")
+_GPU_URL_DEFAULT = "https://sunil-dasm--modal-comfyui-comfygpu-ui.modal.run"
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg")
+    .pip_install("fastapi[standard]", "httpx", "websockets")
+    .env({"PANEL_BRANCH": BRANCH, "PANEL_GPU_URL": os.getenv("PANEL_GPU_URL", _GPU_URL_DEFAULT)})
 )
 
 REPO = "xbeast/modal-comfyui"
-BRANCH = "main"
 GPUS = ["L4", "A10", "L40S", "A100-40GB", "A100-80GB", "RTX-PRO-6000", "H100", "H200", "B200"]
 DEFAULT_GPU = "L40S"
 GPU_VRAM = {"L4": 24, "A10": 24, "L40S": 48, "A100-40GB": 40, "A100-80GB": 80,
@@ -283,7 +289,7 @@ main { overflow-x: hidden; }
 .ref-row.off .ref-thumb, .ref-row.off .ref-main { opacity: .45; }
 .ref-thumb { flex: none; width: 48px; height: 48px; border-radius: 10px; overflow: hidden;
   background: var(--fill); display: grid; place-items: center; }
-.ref-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ref-thumb img, .ref-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ref-icon { font-size: 20px; color: var(--secondary); }
 .ref-main { flex: 1; min-width: 0; }
 .ref-label { font-size: 16px; }
@@ -534,7 +540,7 @@ function loraRowEl(field, r, optionList, container) {
 
 
 function refRowEl(f, prev) {
-  const isAudio = f.type === 'audio';
+  const isAudio = f.type === 'audio', isVid = f.type === 'video';
   let state = Object.assign({ mode: f.current ? 'keep' : 'off', id: '', name: '' }, prev || {});
   const row = el('div', 'row ref-row');
   const thumb = el('div', 'ref-thumb');
@@ -546,7 +552,8 @@ function refRowEl(f, prev) {
   pick.type = 'button';
   const input = el('input');
   input.type = 'file'; input.hidden = true;
-  input.accept = isAudio ? 'audio/*,.wav,.mp3,.flac,.ogg,.m4a' : 'image/*';
+  input.accept = isAudio ? 'audio/*,.wav,.mp3,.flac,.ogg,.m4a'
+               : isVid ? 'video/*,.mp4,.mov,.webm,.mkv,.m4v' : 'image/*';
   const use = switchEl(state.mode !== 'off');
   use.setAttribute('aria-label', 'Use ' + f.label);
 
@@ -555,10 +562,14 @@ function refRowEl(f, prev) {
     row.classList.toggle('off', state.mode === 'off');
     if (state.mode === 'upload' && state.id) {
       if (isAudio) thumb.appendChild(el('span', 'ref-icon', '\u266A'));
+      else if (isVid) {
+        const v = el('video'); v.src = '/input/' + state.id + '#t=0.1'; v.muted = true;
+        v.playsInline = true; v.preload = 'metadata'; thumb.appendChild(v);
+      }
       else { const i = el('img'); i.src = '/input/' + state.id; i.alt = ''; thumb.appendChild(i); }
       sub.textContent = state.name || state.id;
     } else {
-      thumb.appendChild(el('span', 'ref-icon', isAudio ? '\u266A' : '\u25A1'));
+      thumb.appendChild(el('span', 'ref-icon', isAudio ? '\u266A' : isVid ? '\u25B6' : '\u25A1'));
       sub.textContent = state.mode === 'off' ? 'Not used' : (f.current ? 'Saved: ' + f.current : 'No file');
     }
   }
@@ -598,7 +609,7 @@ function renderForm(saved) {
   const rank = { number: 0, text: 0, switch: 0, seed: 1, choice: 2 };
   const settings = spec.fields.filter(f => f.type in rank)
     .map((f, i) => [f, i]).sort((a, b) => (rank[a[0].type] - rank[b[0].type]) || (a[1] - b[1])).map(x => x[0]);
-  const refFields = spec.fields.filter(f => f.type === 'image' || f.type === 'audio');
+  const refFields = spec.fields.filter(f => ['image', 'audio', 'video'].includes(f.type));
   const loraFields = spec.fields.filter(f => f.type === 'loras' || f.type === 'lora');
 
   if (texts.length) {
@@ -660,7 +671,8 @@ function renderForm(saved) {
   if (setCard.childElementCount) form.appendChild(setCard);
 
   if (refFields.length) {
-    form.appendChild(el('h3', 'sub-title', 'References'));
+    const hasVideo = refFields.some(f => f.type === 'video');
+    const head = el('h3', 'sub-title', hasVideo ? 'Video' : 'References');
     const card = el('div', 'card group');
     for (const f of refFields) {
       const key = f.node + '.' + f.input;
@@ -668,9 +680,13 @@ function renderForm(saved) {
       card.appendChild(row);
       refs.push({ key, get: () => row._get() });
     }
-    form.appendChild(card);
-    form.appendChild(el('p', 'group-note',
-      'Switch a reference off to leave it out. Kept files must still exist on the ComfyUI side; choose a new one if a run says a file is missing.'));
+    const note = el('p', 'group-note', hasVideo
+      ? 'Choose the video to upscale (up to 300 MB). Its sound is kept as it is.'
+      : 'Switch a reference off to leave it out. Kept files must still exist on the ComfyUI side; choose a new one if a run says a file is missing.');
+    if (hasVideo && setCard.childElementCount) form.insertBefore(head, setCard);
+    else form.appendChild(head);
+    form.insertBefore(card, head.nextSibling);
+    form.insertBefore(note, card.nextSibling);
   }
 
   for (const f of loraFields) {
@@ -1093,7 +1109,7 @@ SESSION_DAYS = 90
 # ---------------------------------------------------------------------------
 # Create screen: workflow templates, jobs and outputs
 # ---------------------------------------------------------------------------
-GPU_URL = "https://sunil-dasm--modal-comfyui-comfygpu-ui.modal.run"
+GPU_URL = os.getenv("PANEL_GPU_URL", _GPU_URL_DEFAULT)
 WORKFLOW_DIR = "workflows"
 jobs = modal.Dict.from_name("comfy-control-jobs", create_if_missing=True)
 outputs_vol = modal.Volume.from_name("comfy-control-outputs", create_if_missing=True)
@@ -1107,7 +1123,7 @@ LORA_LOADERS = {"LoraLoader", "LoraLoaderModelOnly"}
 LATENT_TYPES = {"EmptyLatentImage", "EmptySD3LatentImage", "EmptyHunyuanLatentVideo"}
 SAFE_JOB = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _.\-()+]+$")
-SAFE_INPUT = re.compile(r"^[a-f0-9]{16}\.(png|jpg|jpeg|webp|wav|mp3|flac|ogg|m4a)$")
+SAFE_INPUT = re.compile(r"^[a-f0-9]{16}\.(png|jpg|jpeg|webp|wav|mp3|flac|ogg|m4a|mp4|mov|webm|mkv|m4v)$")
 
 
 def model_lists(models_src: str) -> dict:
@@ -1168,13 +1184,27 @@ SEED_KEYS = ("seed", "noise_seed")
 HEAVY_PREFIXES = ("MiniMaxH3",)  # workflows that need a 48 GB+ GPU
 SIZE_STEP_PREFIXES = ("MiniMaxH3",)  # width/height must be multiples of 32
 INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
-              "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a")}
+              "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a"),
+              "video": (".mp4", ".mov", ".webm", ".mkv", ".m4v")}
+UPLOAD_LIMIT_MB = {"image": 60, "audio": 60, "video": 300}
+INPUT_LOADERS = {"LoadImage": ("image", "image"), "LoadAudio": ("audio", "audio"),
+                 "LoadVideo": ("video", "file")}  # class_type -> (kind, input key)
+REF_TYPES = ("image", "audio", "video")
+TITLE_OPTIONS = re.compile(r"^(.*?)\s*\[([^\]]+)\]\s*$")  # "@Resolution [720p=720|4K=2160]"
+# Segmented video jobs ($Segment / $Trim nodes): each part is upscaled as its own prompt,
+# sized so a part holds about this many output pixel-frames (RAM/VRAM stay bounded).
+SEGMENT_PIXEL_FRAMES = 500_000_000
+SEGMENT_CONTEXT = 4          # extra frames on each side of a part, trimmed after upscaling
+MAX_VIDEO_SECONDS = 180
 
 
 def pretty_label(raw: str) -> str:
     """'@MMVideoVae' -> 'Video Vae', '@MMImage1' -> 'Image 1', '@Prompt' -> 'Prompt'."""
     t = raw.strip()
-    t = re.sub(r"^[A-Z]{2,}(?=[A-Z][a-z])", "", t)          # drop short caps prefix like MM
+    m = TITLE_OPTIONS.match(t)
+    if m:
+        t = m.group(1)                                       # drop a "[a=1|b=2]" option list
+    t = re.sub(r"^[A-Z]{2,}(?=[A-Z][a-z])", "", t)         # drop short caps prefix like MM
     t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)              # camelCase -> words
     t = re.sub(r"(?<=[A-Za-z])(?=[0-9])", " ", t)           # Image1 -> Image 1
     t = t.replace("_", " ").strip()
@@ -1188,8 +1218,25 @@ def build_spec(graph, lists):
         if not title.startswith("@"):
             continue
         ct, ins = node.get("class_type", ""), node.get("inputs", {})
+        choices = None
+        m = TITLE_OPTIONS.match(title[1:])
+        if m:  # "@Label [Shown=value|...]" -> dropdown for the node's one setting
+            title = "@" + m.group(1)
+            choices = []
+            for part in m.group(2).split("|"):
+                shown, _, value = part.partition("=")
+                choices.append({"id": (value or shown).strip(), "label": shown.strip()})
         label = pretty_label(title[1:]) or ct
         low = label.lower()
+        scalar_keys = [k for k, v in ins.items() if not isinstance(v, (list, dict))]
+        if choices and len(scalar_keys) == 1:
+            key = scalar_keys[0]
+            current = str(ins[key])
+            if current not in {c["id"] for c in choices}:
+                current = choices[0]["id"]
+            fields.append({"node": nid, "input": key, "label": label, "type": "choice",
+                           "value": current, "options": choices})
+            continue
         if ct.startswith("Power Lora Loader"):
             rows = [{"key": k, "on": bool(v.get("on")), "lora": v.get("lora", ""),
                      "strength": v.get("strength", 1)}
@@ -1198,10 +1245,10 @@ def build_spec(graph, lists):
         elif ct in LORA_LOADERS:
             fields.append({"node": nid, "type": "lora", "label": label, "lora": ins.get("lora_name", ""),
                            "strength": ins.get("strength_model", 1), "on": True})
-        elif ct == "LoadImage" or ct == "LoadAudio":
-            kind = "image" if ct == "LoadImage" else "audio"
-            fields.append({"node": nid, "type": kind, "input": kind, "label": label,
-                           "current": ins.get(kind, "")})
+        elif ct in INPUT_LOADERS:
+            kind, key = INPUT_LOADERS[ct]
+            fields.append({"node": nid, "type": kind, "input": key, "label": label,
+                           "current": ins.get(key, "")})
         elif "seed" in low or ct.startswith("Seed") or any(isinstance(ins.get(k), int) for k in SEED_KEYS) \
                 and len([v for v in ins.values() if not isinstance(v, (list, dict))]) == 1:
             key = next((k for k in SEED_KEYS if k in ins), None) or \
@@ -1241,15 +1288,20 @@ def build_spec(graph, lists):
                 fields.append(f)
     def natural(f):
         m = re.search(r"(\d+)$", f["label"])
-        return (0 if f["type"] == "image" else 1, int(m.group(1)) if m else 0, f["label"])
-    refs = sorted([f for f in fields if f["type"] in ("image", "audio")], key=natural)
-    others = [f for f in fields if f["type"] not in ("image", "audio")]
+        return ({"video": 0, "image": 1}.get(f["type"], 2), int(m.group(1)) if m else 0, f["label"])
+    refs = sorted([f for f in fields if f["type"] in REF_TYPES], key=natural)
+    others = [f for f in fields if f["type"] not in REF_TYPES]
     heavy = any(n.get("class_type", "").startswith(HEAVY_PREFIXES) for n in graph.values())
     fp4 = any(isinstance(v, str) and "fp4" in v.lower()
               for n in graph.values() for v in n.get("inputs", {}).values())
     return {"fields": others + refs, "sizes": latent_presets(graph),
             "loras": lists.get("loras", []), "min_vram": 48 if heavy else 0,
-            "blackwell": fp4}
+            "blackwell": fp4, "segmented": find_titled(graph, "$Segment") is not None}
+
+
+def find_titled(graph, title: str):
+    """Id of the first node whose title is exactly `title`, or None."""
+    return next((nid for nid, n in _sorted_nodes(graph) if _title(n) == title), None)
 
 
 def apply_values(graph, spec, values, size, job_id, rng):
@@ -1288,12 +1340,12 @@ def apply_values(graph, spec, values, size, job_id, rng):
                 ins[f["input"]] = int(val.get("value", 0))
             else:
                 ins[f["input"]] = rng.randint(0, 2**48)
-        elif t in ("image", "audio"):
+        elif t in REF_TYPES:
             mode = (val or {}).get("mode", "keep") if isinstance(val, dict) else "keep"
             if mode == "off" or (mode == "keep" and not f.get("current")):
                 remove_nodes.add(f["node"])  # off, or nothing saved to keep
             elif mode == "upload" and SAFE_INPUT.match(str(val.get("id", ""))):
-                uploads.append({"node": f["node"], "input": t, "id": val["id"]})
+                uploads.append({"node": f["node"], "input": f["input"], "id": val["id"], "kind": t})
         elif val is not None and "input" in f:
             old = ins.get(f["input"])
             try:
@@ -1353,6 +1405,10 @@ def friendly_stage(class_type: str, title: str) -> str:
         return "Saving"
     if "load" in ct:
         return "Loading models"
+    if title.startswith("@"):
+        return pretty_label(title[1:])
+    if title.startswith("$"):
+        return "Preparing frames"  # internal marker nodes ($Segment, $Trim)
     return title or class_type
 
 
@@ -1371,8 +1427,67 @@ def nodes_to_run(graph) -> set:
     return seen
 
 
-@app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=3600)
+def _ffmpeg(args: list, timeout: int = 1800) -> str:
+    """Run ffmpeg/ffprobe; return stdout, raise RuntimeError with the tail of stderr."""
+    import subprocess
+    r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout or "ffmpeg failed").strip()[-400:])
+    return r.stdout
+
+
+def probe_video(path: str) -> dict:
+    """Width, height, frame rate (as text), duration and audio presence of a video file."""
+    out = json.loads(_ffmpeg(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path]))
+    streams = out.get("streams") or []
+    v = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if not v:
+        raise RuntimeError("The file has no video stream.")
+    w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+    rot = 0
+    for sd in v.get("side_data_list") or []:
+        if "rotation" in sd:
+            rot = abs(int(sd["rotation"]))
+    if rot in (90, 270):
+        w, h = h, w
+    rate = v.get("avg_frame_rate") or v.get("r_frame_rate") or "30/1"
+    try:
+        num, _, den = rate.partition("/")
+        fps = float(num) / float(den or 1)
+    except (ValueError, ZeroDivisionError):
+        fps = 0.0
+    if not 1 <= fps <= 120:
+        rate, fps = "30/1", 30.0
+    dur = float((out.get("format") or {}).get("duration") or v.get("duration") or 0)
+    return {"w": w, "h": h, "rate": rate, "fps": fps, "duration": dur,
+            "audio": any(s.get("codec_type") == "audio" for s in streams)}
+
+
+def count_frames(path: str) -> int:
+    out = json.loads(_ffmpeg(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                              "-show_entries", "stream=nb_read_frames", "-of", "json", path]))
+    return int(((out.get("streams") or [{}])[0]).get("nb_read_frames") or 0)
+
+
+def plan_segments(frames: int, out_pixels: float) -> list:
+    """Split `frames` into parts; each part is (load_start, load_len, keep_offset, keep_len)."""
+    size = int(SEGMENT_PIXEL_FRAMES / max(out_pixels, 1))
+    size = max(17, min(1001, size))
+    parts = []
+    for a in range(0, frames, size):
+        b = min(frames, a + size)
+        lo, hi = max(0, a - SEGMENT_CONTEXT), min(frames, b + SEGMENT_CONTEXT)
+        parts.append((lo, hi - lo, a - lo, b - a))
+    if len(parts) > 1 and parts[-1][3] < 9:  # fold a tiny tail into the previous part
+        lo, _, off, keep = parts[-2]
+        parts[-2] = (lo, frames - lo, off, frames - lo - off)
+        parts.pop()
+    return parts
+
+
+@app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=6 * 3600)
 def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
+    import shutil
     import time
     import httpx
 
@@ -1414,6 +1529,25 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
     except Exception:
         ws = None
 
+    def send_file(path: str, name: str) -> str:
+        """Upload a file to ComfyUI's input folder; returns the name ComfyUI stored it under."""
+        with open(path, "rb") as fh:
+            data = fh.read()
+        up = c.post("/api/upload/image", files={"image": (name, data)},
+                    data={"overwrite": "true", "type": "input"}, timeout=600)
+        up.raise_for_status()
+        info = up.json()
+        stored = info.get("name", name)
+        return f"{info['subfolder']}/{stored}" if info.get("subfolder") else stored
+
+    seg_node, trim_node = find_titled(graph, "$Segment"), find_titled(graph, "$Trim")
+    segmented = seg_node is not None and trim_node is not None
+    uploads = list(uploads or [])
+    video_up = next((u for u in uploads if u.get("kind") == "video"), None) if segmented else None
+    if segmented and not video_up:
+        update(status="failed", text="Choose a video to upscale first.")
+        return
+
     if uploads:
         update(status="queued", text="Uploading references")
         try:
@@ -1421,195 +1555,279 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
         except Exception:
             pass
         for u in uploads:
-            path = f"/outputs/_inputs/{u['id']}"
+            if u is video_up:
+                continue  # sent after it is normalised below
             try:
-                with open(path, "rb") as fh:
-                    data = fh.read()
-                up = c.post("/api/upload/image", files={"image": (u["id"], data)},
-                            data={"overwrite": "true", "type": "input"}, timeout=300)
-                up.raise_for_status()
-                info = up.json()
-                name = info.get("name", u["id"])
-                if info.get("subfolder"):
-                    name = f"{info['subfolder']}/{name}"
-                graph[u["node"]]["inputs"][u["input"]] = name
+                graph[u["node"]]["inputs"][u["input"]] = send_file(f"/outputs/_inputs/{u['id']}", u["id"])
             except Exception as exc:
                 update(status="failed", text=f"Could not send a reference file to ComfyUI ({exc}).")
                 return
 
-    update(status="queued", text="Sending to ComfyUI")
-    r = c.post("/api/prompt", json={"prompt": graph, "client_id": job_id})
-    if r.status_code != 200:
-        detail = r.text[:600]
-        try:
-            j = r.json()
-            errs = [f"{v.get('class_type', '')}: {e.get('message', '')} {e.get('details', '')}"
-                    for v in (j.get("node_errors") or {}).values() for e in v.get("errors", [])]
-            detail = "; ".join(errs) or (j.get("error") or {}).get("message", detail)
-        except Exception:
-            pass
-        update(status="failed", text=f"ComfyUI rejected the workflow. {detail}")
-        return
-    prompt_id = r.json().get("prompt_id")
-    update(status="running", text="Waiting in queue", prompt_id=prompt_id, stage="Waiting in queue")
-
-    to_run = nodes_to_run(graph)
-    total = len(to_run) or None
-    done_nodes: set = set()
-    prog = {"stage": "Waiting in queue", "node": "", "step": None, "steps": None}
-    last_push, last_history = 0.0, time.time()
-
-    def push(force=False):
-        nonlocal last_push
-        if force or time.time() - last_push > 1.0:
-            update(status="running", text=prog["stage"], stage=prog["stage"], node=prog["node"],
-                   step=prog["step"], steps=prog["steps"],
-                   nodes_done=len(done_nodes & to_run) if total else None, nodes_total=total)
-            last_push = time.time()
-
-    fails = 0
-    missing = 0
-
-    def check_history():
-        nonlocal fails
-        try:
-            resp = c.get(f"/api/history/{prompt_id}", timeout=30)
-        except Exception:
-            fails += 1
-            return None
-        if resp.status_code != 200:
-            fails += 1
-            return None
-        fails = 0
-        try:
-            return resp.json().get(prompt_id)
-        except ValueError:
-            return None
-
-    def still_queued() -> bool:
-        try:
-            q = c.get("/api/queue", timeout=30).json()
-        except Exception:
-            return True  # unknown: don't give up on this alone
-        items = (q.get("queue_running") or []) + (q.get("queue_pending") or [])
-        return any(len(it) > 1 and str(it[1]) == prompt_id for it in items)
-
-    entry = None
-    while True:
-        if time.time() - start > 3300:
-            update(status="failed", text="Stopped waiting after 55 minutes.")
-            return
-        if cancelled():
-            for path, body in (("/api/interrupt", None), ("/api/queue", {"delete": [prompt_id]})):
-                try:
-                    c.post(path, json=body, timeout=20)
-                except Exception:
-                    pass
-            update(status="failed", text="Cancelled. ComfyUI was told to stop this job.")
-            return
-        if fails >= 8:
-            update(status="failed", text="ComfyUI stopped responding mid-run. It most likely ran out of "
-                   "memory (GPU or RAM). Try a bigger GPU, or a shorter duration / smaller resolution.")
-            return
-        if missing >= 3:
-            update(status="failed", text="ComfyUI restarted and lost this job, most likely because it ran "
-                   "out of memory. Try a bigger GPU, or a shorter duration / smaller resolution.")
-            return
-        msg = None
-        if ws is not None:
+    def execute(g: dict, part=None):
+        """Queue one prompt and follow it. Returns its history entry, or None after reporting why."""
+        nonlocal ws
+        prefix = f"Part {part[0]} of {part[1]} \u00b7 " if part else ""
+        update(status="queued", text=prefix + "Sending to ComfyUI")
+        r = c.post("/api/prompt", json={"prompt": g, "client_id": job_id})
+        if r.status_code != 200:
+            detail = r.text[:600]
             try:
-                msg = ws.recv(timeout=5)
-            except TimeoutError:
-                msg = None
+                j = r.json()
+                errs = [f"{v.get('class_type', '')}: {e.get('message', '')} {e.get('details', '')}"
+                        for v in (j.get("node_errors") or {}).values() for e in v.get("errors", [])]
+                detail = "; ".join(errs) or (j.get("error") or {}).get("message", detail)
             except Exception:
-                ws = None
-        else:
-            time.sleep(3)
+                pass
+            update(status="failed", text=f"ComfyUI rejected the workflow. {detail}")
+            return None
+        prompt_id = r.json().get("prompt_id")
+        update(status="running", text=prefix + "Waiting in queue", prompt_id=prompt_id,
+               stage=prefix + "Waiting in queue")
+        begun = time.time()
 
-        if isinstance(msg, str):
+        to_run = nodes_to_run(g)
+        total = len(to_run) or None
+        done_nodes: set = set()
+        prog = {"stage": "Waiting in queue", "node": "", "step": None, "steps": None}
+        last_push, last_history = 0.0, time.time()
+        state = {"fails": 0, "missing": 0}
+
+        def push(force=False):
+            nonlocal last_push
+            if force or time.time() - last_push > 1.0:
+                done, all_ = (len(done_nodes & to_run), total) if total else (None, None)
+                if part and total:  # progress across all parts of a segmented job
+                    done, all_ = (part[0] - 1) * total + done, part[1] * total
+                update(status="running", text=prefix + prog["stage"], stage=prefix + prog["stage"],
+                       node=prog["node"], step=prog["step"], steps=prog["steps"],
+                       nodes_done=done, nodes_total=all_)
+                last_push = time.time()
+
+        def check_history():
             try:
-                ev = json.loads(msg)
+                resp = c.get(f"/api/history/{prompt_id}", timeout=30)
+            except Exception:
+                state["fails"] += 1
+                return None
+            if resp.status_code != 200:
+                state["fails"] += 1
+                return None
+            state["fails"] = 0
+            try:
+                return resp.json().get(prompt_id)
             except ValueError:
-                ev = {}
-            kind, data = ev.get("type"), ev.get("data") or {}
-            if data.get("prompt_id") not in (None, prompt_id):
-                continue
-            if kind == "execution_start":
-                prog.update(stage="Starting", step=None, steps=None)
-                push(True)
-            elif kind == "execution_cached":
-                done_nodes.update(str(n) for n in data.get("nodes") or [])
-                push()
-            elif kind == "executing":
-                node = data.get("node")
-                if node is None:
+                return None
+
+        def still_queued() -> bool:
+            try:
+                q = c.get("/api/queue", timeout=30).json()
+            except Exception:
+                return True  # unknown: don't give up on this alone
+            items = (q.get("queue_running") or []) + (q.get("queue_pending") or [])
+            return any(len(it) > 1 and str(it[1]) == prompt_id for it in items)
+
+        while True:
+            if time.time() - begun > 3300:
+                update(status="failed", text=prefix + "Stopped waiting after 55 minutes.")
+                return None
+            if cancelled():
+                for path, body in (("/api/interrupt", None), ("/api/queue", {"delete": [prompt_id]})):
+                    try:
+                        c.post(path, json=body, timeout=20)
+                    except Exception:
+                        pass
+                update(status="failed", text="Cancelled. ComfyUI was told to stop this job.")
+                return None
+            if state["fails"] >= 8:
+                update(status="failed", text="ComfyUI stopped responding mid-run. It most likely ran out of "
+                       "memory (GPU or RAM). Try a bigger GPU, or a shorter duration / smaller resolution.")
+                return None
+            if state["missing"] >= 3:
+                update(status="failed", text="ComfyUI restarted and lost this job, most likely because it ran "
+                       "out of memory. Try a bigger GPU, or a shorter duration / smaller resolution.")
+                return None
+            msg = None
+            if ws is not None:
+                try:
+                    msg = ws.recv(timeout=5)
+                except TimeoutError:
+                    msg = None
+                except Exception:
+                    ws = None
+            else:
+                time.sleep(3)
+
+            if isinstance(msg, str):
+                try:
+                    ev = json.loads(msg)
+                except ValueError:
+                    ev = {}
+                kind, data = ev.get("type"), ev.get("data") or {}
+                if data.get("prompt_id") not in (None, prompt_id):
+                    continue
+                if kind == "execution_start":
+                    prog.update(stage="Starting", step=None, steps=None)
+                    push(True)
+                elif kind == "execution_cached":
+                    done_nodes.update(str(n) for n in data.get("nodes") or [])
+                    push()
+                elif kind == "executing":
+                    node = data.get("node")
+                    if node is None:
+                        entry = check_history()
+                        if entry:
+                            return entry
+                        continue
+                    node = str(node)
+                    n = g.get(node, {})
+                    title = (n.get("_meta") or {}).get("title", "")
+                    shown = pretty_label(title[1:]) if title.startswith(("@", "$")) else title
+                    prog.update(stage=friendly_stage(n.get("class_type", ""), title),
+                                node=shown or n.get("class_type", ""), step=None, steps=None)
+                    done_nodes.add(node)
+                    push(True)
+                elif kind == "progress":
+                    prog.update(step=data.get("value"), steps=data.get("max"))
+                    push()
+                elif kind == "execution_error":
+                    text = f"{data.get('node_type', '')}: {data.get('exception_message', '')}".strip(": ")
+                    update(status="failed", text=(prefix + (text or "Generation failed."))[:600])
+                    return None
+                elif kind == "execution_success":
                     entry = check_history()
                     if entry:
-                        break
-                    continue
-                node = str(node)
-                n = graph.get(node, {})
-                title = (n.get("_meta") or {}).get("title", "")
-                shown = pretty_label(title[1:]) if title.startswith("@") else title
-                prog.update(stage=friendly_stage(n.get("class_type", ""), title),
-                            node=shown or n.get("class_type", ""), step=None, steps=None)
-                done_nodes.add(node)
-                push(True)
-            elif kind == "progress":
-                prog.update(step=data.get("value"), steps=data.get("max"))
-                push()
-            elif kind == "execution_error":
-                text = f"{data.get('node_type', '')}: {data.get('exception_message', '')}".strip(": ")
-                update(status="failed", text=(text or "Generation failed.")[:600])
-                return
-            elif kind == "execution_success":
-                entry = check_history()
-                if entry:
-                    break
+                        return entry
 
-        # fallback / safety net: check history every 10 s
-        if ws is None or time.time() - last_history > 10:
-            last_history = time.time()
-            e = check_history()
-            if e is None and fails == 0 and ws is None:
-                missing = 0 if still_queued() else missing + 1
-            if e:
-                st = e.get("status") or {}
-                if st.get("status_str") == "error":
-                    text = "Generation failed."
-                    for ev_name, d in st.get("messages", []):
-                        if ev_name == "execution_error":
-                            text = f"{d.get('node_type', '')}: {d.get('exception_message', '')}".strip(": ")
-                    update(status="failed", text=text[:600])
-                    return
-                if st.get("completed") or e.get("outputs"):
-                    entry = e
-                    break
+            # fallback / safety net: check history every 10 s
+            if ws is None or time.time() - last_history > 10:
+                last_history = time.time()
+                e = check_history()
+                if e is None and state["fails"] == 0 and ws is None:
+                    state["missing"] = 0 if still_queued() else state["missing"] + 1
+                if e:
+                    st = e.get("status") or {}
+                    if st.get("status_str") == "error":
+                        text = "Generation failed."
+                        for ev_name, d in st.get("messages", []):
+                            if ev_name == "execution_error":
+                                text = f"{d.get('node_type', '')}: {d.get('exception_message', '')}".strip(": ")
+                        update(status="failed", text=(prefix + text)[:600])
+                        return None
+                    if st.get("completed") or e.get("outputs"):
+                        return e
+
+    def output_items(entry):
+        for out in (entry.get("outputs") or {}).values():
+            for items in out.values():
+                if not isinstance(items, list):
+                    continue
+                for it in items:
+                    if isinstance(it, dict) and "filename" in it and it.get("type", "output") == "output":
+                        yield it
+
+    def fetch(it) -> bytes | None:
+        resp = c.get("/api/view", params={"filename": it["filename"], "subfolder": it.get("subfolder", ""),
+                                          "type": "output"}, timeout=600)
+        return resp.content if resp.status_code == 200 else None
+
+    folder = f"/outputs/{job_id}"
+    files = []
+    if segmented:
+        work = f"/tmp/{job_id}"
+        os.makedirs(work, exist_ok=True)
+        try:
+            src = f"/outputs/_inputs/{video_up['id']}"
+            update(status="queued", text="Preparing video")
+            info = probe_video(src)
+            if info["duration"] > MAX_VIDEO_SECONDS:
+                update(status="failed", text=f"The video is {info['duration']:.0f} s long. "
+                       f"The limit is {MAX_VIDEO_SECONDS} s; trim it first.")
+                return
+            # constant frame rate, no audio: frame numbers then map exactly onto time
+            norm = f"{work}/{video_up['id'].rsplit('.', 1)[0]}_cfr.mp4"
+            _ffmpeg(["ffmpeg", "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-an",
+                     "-vf", f"fps={info['rate']}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10",
+                     "-pix_fmt", "yuv420p", norm])
+            frames = count_frames(norm)
+            if frames < 1:
+                raise RuntimeError("No frames could be read from the video.")
+            graph[video_up["node"]]["inputs"][video_up["input"]] = send_file(norm, os.path.basename(norm))
+        except Exception as exc:
+            update(status="failed", text=f"Could not prepare the video ({exc}).")
+            return
+
+        res_node = next((nid for nid, n in graph.items() if _title(n).startswith("@Resolution")), None)
+        target = int(graph[res_node]["inputs"].get("value", 1080)) if res_node else 1080
+        scale = target / max(1, min(info["w"], info["h"]))
+        parts = plan_segments(frames, info["w"] * info["h"] * scale * scale)
+        part_files = []
+        for i, (lo, n_load, off, n_keep) in enumerate(parts, start=1):
+            if cancelled():
+                update(status="failed", text="Cancelled.")
+                return
+            g = json.loads(json.dumps(graph))
+            g[seg_node]["inputs"].update(batch_index=lo, length=n_load)
+            g[trim_node]["inputs"].update(batch_index=off, length=n_keep)
+            for node in g.values():
+                if "filename_prefix" in node.get("inputs", {}):
+                    node["inputs"]["filename_prefix"] = f"app/{job_id}_part{i:03d}"
+            entry = execute(g, (i, len(parts)))
+            if entry is None:
+                return
+            vid = next((it for it in output_items(entry)
+                        if it["filename"].lower().endswith((".mp4", ".mov", ".webm", ".mkv"))), None)
+            data = fetch(vid) if vid else None
+            if not data:
+                update(status="failed", text=f"Part {i} of {len(parts)} finished but saved no video.")
+                return
+            path = f"{work}/part{i:03d}{os.path.splitext(vid['filename'])[1]}"
+            with open(path, "wb") as fh:
+                fh.write(data)
+            part_files.append(path)
+
+        update(status="saving", text="Joining parts and adding the original audio")
+        os.makedirs(folder, exist_ok=True)
+        label = "4k" if target >= 2160 else f"{target}p"
+        name = f"upscaled_{label}.mp4"
+        with open(f"{work}/parts.txt", "w") as fh:
+            fh.writelines(f"file '{p}'\n" for p in part_files)
+        joined = f"{work}/{name}"
+        base = ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", f"{work}/parts.txt",
+                "-i", src, "-map", "0:v:0", "-map", "1:a:0?"]
+        tail = ["-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", joined]
+        try:
+            try:
+                _ffmpeg(base + ["-c:v", "copy"] + tail)
+            except RuntimeError:  # parts not stream-compatible: re-encode once
+                _ffmpeg(base + ["-c:v", "libx264", "-preset", "medium", "-crf", "16",
+                                "-pix_fmt", "yuv420p"] + tail, timeout=4 * 3600)
+            shutil.copyfile(joined, f"{folder}/{name}")
+            files.append(name)
+        except Exception as exc:
+            update(status="failed", text=f"Could not join the upscaled parts ({exc}).")
+            return
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        meta = dict(meta, parts=len(parts), frames=frames)
+    else:
+        entry = execute(graph)
+        if entry is None:
+            return
+        update(status="saving", text="Saving results")
+        os.makedirs(folder, exist_ok=True)
+        for it in output_items(entry):
+            data = fetch(it)
+            if data is not None:
+                name = os.path.basename(it["filename"])
+                with open(f"{folder}/{name}", "wb") as fh:
+                    fh.write(data)
+                files.append(name)
     try:
         if ws is not None:
             ws.close()
     except Exception:
         pass
 
-    update(status="saving", text="Saving results")
-    folder = f"/outputs/{job_id}"
-    os.makedirs(folder, exist_ok=True)
-    files = []
-    for out in (entry.get("outputs") or {}).values():
-        for items in out.values():
-            if not isinstance(items, list):
-                continue
-            for it in items:
-                if not isinstance(it, dict) or "filename" not in it or it.get("type", "output") != "output":
-                    continue
-                resp = c.get("/api/view", params={"filename": it["filename"],
-                                                  "subfolder": it.get("subfolder", ""),
-                                                  "type": "output"}, timeout=600)
-                if resp.status_code == 200:
-                    name = os.path.basename(it["filename"])
-                    with open(f"{folder}/{name}", "wb") as fh:
-                        fh.write(resp.content)
-                    files.append(name)
     meta = dict(meta, files=files, seconds=round(time.time() - start))
     with open(f"{folder}/meta.json", "w") as fh:
         json.dump(meta, fh)
@@ -1875,6 +2093,8 @@ def web():
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
         final, uploads = apply_values(graph, spec, payload.get("values") or {}, payload.get("size"),
                                       job_id, random.SystemRandom())
+        if spec.get("segmented") and not any(u.get("kind") == "video" for u in uploads):
+            return JSONResponse({"error": "Choose a video to upscale first."}, status_code=400)
         for u in uploads:
             if not os.path.isfile(f"/outputs/_inputs/{u['id']}"):
                 try:
@@ -1924,8 +2144,9 @@ def web():
         if ext not in exts:
             return JSONResponse({"error": f"Use one of: {', '.join(exts)}"}, status_code=400)
         data = await file.read()
-        if len(data) > 60 * 1024 * 1024:
-            return JSONResponse({"error": "File is larger than 60 MB."}, status_code=400)
+        limit = UPLOAD_LIMIT_MB.get(kind, 60)
+        if len(data) > limit * 1024 * 1024:
+            return JSONResponse({"error": f"File is larger than {limit} MB."}, status_code=400)
         name = hashlib.sha256(data).hexdigest()[:16] + ext
         os.makedirs("/outputs/_inputs", exist_ok=True)
         path = f"/outputs/_inputs/{name}"
