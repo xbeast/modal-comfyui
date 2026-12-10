@@ -130,7 +130,7 @@ models += [{"repo_id": "f23gg/Krea-2-NSFW-V5", "filename": "Verite_realism.safet
 # =====================================================================
 
 # --- MOSS-Image: official Comfy-Org native stack (replaces nif0/MOSS-Image-SFT-ComfyUI) ---
-# Needs ComfyUI with native MOSS support (>= 0.43.0; comfyui.py pins 0.46.0).
+# Needs ComfyUI with native MOSS support (>= 0.43.0; comfyui.py pins 0.48.0).
 models += [
     {"repo_id": "Comfy-Org/MOSS-Image", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "MATLOWAI/MOSS-Image-SFT-DeBand-int8", "filename": "moss_image_sft_deband_int8_convrot.safetensors", "model_dir": "diffusion_models"},
@@ -227,6 +227,17 @@ models += [
     {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_unconditional_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_8b_bf16.safetensors", "model_dir": "text_encoders"},
+]
+
+# --- Ideogram 4.6-dev (native from ComfyUI 0.48.0; non-commercial weights licence) ---
+# GATED repo: the Hugging Face account behind HF_TOKEN must accept the licence on
+# https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy first, or the deploy fails here.
+# One DiT for text-to-image and editing (no unconditional model, BasicGuider, 12 steps).
+# Text encoder: same Qwen3-VL-8B bf16 as Ideogram 4 (above); the magic prompt LoRA goes on
+# that encoder only, for the Ideogram46MagicPrompt node. VAE: flux2-vae (already present).
+models += [
+    {"repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy", "filename": "diffusion_models/ideogram_4.6_bf16.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy", "filename": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "model_dir": "loras"},
 ]
 
 # --- SeedVR2 3B (native ComfyUI nodes): video/image upscaling ---

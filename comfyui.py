@@ -16,7 +16,7 @@ MAXTIME = int(os.getenv("MODAL_MAXTIME", "3600")) # stream & websocket max lifet
 IDLETIME = int(os.getenv("MODAL_IDLETIME", "60")) # spin down on idle timeout
 WAITTIME = int(os.getenv("MODAL_WAITTIME", "20")) # wait time to finished progressbar animation when inference is done (ie. VHS save video node)
 MAXSTARTTIME = int(os.getenv("MODAL_MAXSTARTTIME", "300")) # ComfyUI & it's custom nodes initialization/startup timeout
-COMFY_VER = os.getenv("COMFY_VER", "0.46.0") # ComfyUI version to install (pinned: 0.46.0 adds native MOSS-Image; set COMFY_VER="latest" to float)
+COMFY_VER = os.getenv("COMFY_VER", "0.48.0") # ComfyUI version to install (pinned: 0.48.0 adds native Ideogram 4.6; set COMFY_VER="latest" to float)
 COMFYGPU_ARGS = os.getenv("COMFYGPU_ARGS", "") # additional ComfyUI arguments on GPU instance
 COMFYMIX_ARGS = os.getenv("COMFYMIX_ARGS", "") # additional ComfyUI arguments for ComfyMix instance
 JOBS_CUTOFFTIME = int(os.getenv("JOBS_CUTOFFTIME", "86400")) # completed jobs history cutoff (ie. only shows jobs from the last 24 hours)
@@ -41,7 +41,7 @@ def update_vars_from_env():
     IDLETIME = int(os.getenv("MODAL_IDLETIME", "60"))
     WAITTIME = int(os.getenv("MODAL_WAITTIME", "20"))
     MAXSTARTTIME = int(os.getenv("MODAL_MAXSTARTTIME", "300"))
-    COMFY_VER = os.getenv("COMFY_VER", "0.46.0")
+    COMFY_VER = os.getenv("COMFY_VER", "0.48.0")
     COMFYGPU_ARGS = os.getenv("COMFYGPU_ARGS", "")
     COMFYMIX_ARGS = os.getenv("COMFYMIX_ARGS", "")
     JOBS_CUTOFFTIME = int(os.getenv("JOBS_CUTOFFTIME", "86400"))

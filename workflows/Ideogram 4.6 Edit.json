@@ -1,0 +1,517 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Ideogram 4.6"
+    },
+    "inputs": {
+      "unet_name": "ideogram_4.6_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Qwen3-VL-8B (encoder)"
+    },
+    "inputs": {
+      "clip_name": "qwen3vl_8b_bf16.safetensors",
+      "type": "ideogram4",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    },
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoader",
+    "_meta": {
+      "title": "Magic prompt LoRA (text encoder only)"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ],
+      "lora_name": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "strength_model": 0.0,
+      "strength_clip": 1.0
+    }
+  },
+  "10": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "@Prompt"
+    },
+    "inputs": {
+      "value": ""
+    }
+  },
+  "11": {
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "@MagicPrompt"
+    },
+    "inputs": {
+      "value": true
+    }
+  },
+  "15": {
+    "class_type": "Ideogram46MagicPrompt",
+    "_meta": {
+      "title": "Magic prompt (edit instruction caption)"
+    },
+    "inputs": {
+      "width": [
+        "47",
+        0
+      ],
+      "height": [
+        "47",
+        1
+      ],
+      "images.image1": [
+        "45",
+        0
+      ],
+      "images.image2": [
+        "41",
+        0
+      ],
+      "images.image3": [
+        "42",
+        0
+      ],
+      "clip": [
+        "4",
+        1
+      ],
+      "prompt": [
+        "10",
+        0
+      ],
+      "seed": [
+        "31",
+        0
+      ],
+      "max_length": 8192,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8
+    }
+  },
+  "16": {
+    "class_type": "RegexMatch",
+    "_meta": {
+      "title": "Prompt is JSON?"
+    },
+    "inputs": {
+      "string": [
+        "10",
+        0
+      ],
+      "regex_pattern": "^\\s*\\{",
+      "case_insensitive": true,
+      "multiline": false,
+      "dotall": false
+    }
+  },
+  "17": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Use magic prompt"
+    },
+    "inputs": {
+      "switch": [
+        "11",
+        0
+      ],
+      "on_false": [
+        "10",
+        0
+      ],
+      "on_true": [
+        "15",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Caption"
+    },
+    "inputs": {
+      "switch": [
+        "16",
+        0
+      ],
+      "on_false": [
+        "17",
+        0
+      ],
+      "on_true": [
+        "10",
+        0
+      ]
+    }
+  },
+  "19": {
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Encode caption (no LoRA)"
+    },
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": [
+        "18",
+        0
+      ]
+    }
+  },
+  "20": {
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guider"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "conditioning": [
+        "49",
+        0
+      ]
+    }
+  },
+  "30": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Steps"
+    },
+    "inputs": {
+      "value": 12
+    }
+  },
+  "31": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Seed"
+    },
+    "inputs": {
+      "value": 0
+    }
+  },
+  "32": {
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Noise"
+    },
+    "inputs": {
+      "noise_seed": [
+        "31",
+        0
+      ]
+    }
+  },
+  "33": {
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Sampler"
+    },
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "34": {
+    "class_type": "Ideogram4Scheduler",
+    "_meta": {
+      "title": "Ideogram 4.6 schedule"
+    },
+    "inputs": {
+      "width": [
+        "47",
+        0
+      ],
+      "height": [
+        "47",
+        1
+      ],
+      "steps": [
+        "30",
+        0
+      ],
+      "mu": 1.25,
+      "std": 2.25,
+      "alpha": 0.25
+    }
+  },
+  "36": {
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sampler"
+    },
+    "inputs": {
+      "noise": [
+        "32",
+        0
+      ],
+      "guider": [
+        "20",
+        0
+      ],
+      "sampler": [
+        "33",
+        0
+      ],
+      "sigmas": [
+        "34",
+        0
+      ],
+      "latent_image": [
+        "48",
+        2
+      ]
+    }
+  },
+  "37": {
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    },
+    "inputs": {
+      "samples": [
+        "36",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "38": {
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    },
+    "inputs": {
+      "filename_prefix": "ideogram46-edit",
+      "images": [
+        "52",
+        0
+      ]
+    }
+  },
+  "40": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture1"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "41": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture2"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "42": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture3"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "43": {
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Source size"
+    },
+    "inputs": {
+      "image": [
+        "40",
+        0
+      ]
+    }
+  },
+  "44": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Long side, max 2048"
+    },
+    "inputs": {
+      "expression": "min(max(a, b), 2048)",
+      "values.a": [
+        "43",
+        0
+      ],
+      "values.b": [
+        "43",
+        1
+      ]
+    }
+  },
+  "45": {
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Downscale large source"
+    },
+    "inputs": {
+      "input": [
+        "40",
+        0
+      ],
+      "resize_type": "scale longer dimension",
+      "resize_type.longer_size": [
+        "44",
+        1
+      ],
+      "scale_method": "lanczos"
+    }
+  },
+  "46": {
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Stretch to 32 px grid"
+    },
+    "inputs": {
+      "input": [
+        "45",
+        0
+      ],
+      "resize_type": "stretch to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "lanczos"
+    }
+  },
+  "47": {
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Edit size"
+    },
+    "inputs": {
+      "image": [
+        "46",
+        0
+      ]
+    }
+  },
+  "48": {
+    "class_type": "ReferenceMultiLatent",
+    "_meta": {
+      "title": "Edit image latent"
+    },
+    "inputs": {
+      "positive": [
+        "19",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "resolution": "keep resolution",
+      "images.image0": [
+        "46",
+        0
+      ]
+    }
+  },
+  "49": {
+    "class_type": "ReferenceMultiLatent",
+    "_meta": {
+      "title": "Reference latents (1 MP)"
+    },
+    "inputs": {
+      "positive": [
+        "48",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "resolution": "resize",
+      "resolution.megapixels": 1.0,
+      "images.image0": [
+        "41",
+        0
+      ],
+      "images.image1": [
+        "42",
+        0
+      ]
+    }
+  },
+  "50": {
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "@Snapback"
+    },
+    "inputs": {
+      "value": true
+    }
+  },
+  "51": {
+    "class_type": "Ideogram46Snapback",
+    "_meta": {
+      "title": "Snapback (keep unchanged pixels)"
+    },
+    "inputs": {
+      "image": [
+        "37",
+        0
+      ],
+      "reference": [
+        "45",
+        0
+      ],
+      "change_threshold": 15.0,
+      "blur": 8.0,
+      "feather": 60.0,
+      "shade_match": true
+    }
+  },
+  "52": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Use snapback"
+    },
+    "inputs": {
+      "switch": [
+        "50",
+        0
+      ],
+      "on_false": [
+        "37",
+        0
+      ],
+      "on_true": [
+        "51",
+        0
+      ]
+    }
+  }
+}
