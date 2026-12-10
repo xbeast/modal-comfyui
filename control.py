@@ -663,6 +663,7 @@ function renderForm(saved) {
       const i = el('input', 'num');
       i.type = 'number'; i.step = f.step ? String(f.step) : f.integer ? '1' : 'any'; i.value = saved[key] ?? f.value;
       if (f.max != null) { i.max = String(f.max); if (Number(i.value) > f.max) i.value = f.max; }
+      if (f.min != null) { i.min = String(f.min); if (Number(i.value) < f.min) i.value = f.min; }
       if (f.step) i.addEventListener('change', () => {
         const n = Number(i.value);
         if (Number.isFinite(n)) i.value = Math.max(f.step, Math.round(n / f.step) * f.step);
@@ -701,8 +702,9 @@ function renderForm(saved) {
       card.appendChild(row);
       refs.push({ key, get: () => row._get() });
     }
-    const note = el('p', 'group-note', hasVideo
-      ? 'Choose the video to upscale (up to 300 MB). Its sound is kept as it is.'
+    const note = el('p', 'group-note', hasVideo && spec.venice
+      ? 'Choose the video to work from (MP4, MOV or WebM, up to 100 MB). It is sent to Venice.'
+      : hasVideo ? 'Choose the video to upscale (up to 300 MB). Its sound is kept as it is.'
       : spec.venice ? 'Choose the picture to work from (up to 25 MB). It is sent to Venice.'
       : 'Switch a reference off to leave it out. Kept files must still exist on the ComfyUI side; choose a new one if a run says a file is missing.');
     if (hasVideo && setCard.childElementCount) form.insertBefore(head, setCard);
@@ -1552,15 +1554,26 @@ VENICE_KINDS = {  # entry in the Workflow list -> Venice model type (and video s
     "edit": {"label": "Venice Image Edit", "type": "inpaint"},
     "video": {"label": "Venice Video", "type": "video", "model_type": "text-to-video"},
     "i2v": {"label": "Venice Image to Video", "type": "video", "model_type": "image-to-video"},
+    "v2v": {"label": "Venice Video Edit and Extend", "type": "video", "model_type": "video"},
 }
 VENICE_IMAGE_MB = 25
+VENICE_VIDEO_MB = 100
+VENICE_VIDEO_MIME = {"mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/quicktime", "webm": "video/webm"}
+# Topaz settings Venice lists per model under constraints.topaz: param -> (label, unit, blank choice)
+VENICE_SELECTS = {"target_fps": ("Frame rate", " fps", "Same as source"),
+                  "slowdown_factor": ("Slow motion", "x", "Off"),
+                  "output_format": ("Output file", "", "Default")}
+VENICE_SLIDERS = {"softness": "Softness", "creativity": "Creativity", "realism": "Realism",
+                  "sharp": "Sharpness", "compression": "Compression cleanup", "noise": "Noise reduction",
+                  "halo": "Halo reduction", "grain": "Film grain", "recover_detail": "Recover detail"}
 VENICE_SECRET = modal.Secret.from_name("venice-secret")
 VENICE_KEY_HELP = ('Put a key named VENICE_API_KEY in the Modal secret "venice-secret", '
                    "then deploy the panel again.")
 VENICE_HINTS = {
     401: "Venice did not accept the API key, or this model needs a Pro account.",
     402: "Your Venice API balance is too low for this.",
-    422: "Venice declined this under its content rules.",
+    413: "The file is too large for Venice.",
+    422: "Venice turned this request down.",
     429: "Venice is rate limiting, or the model is overloaded. Try again shortly.",
     503: "This model is offline or at capacity. Try again, or pick another model.",
 }
@@ -1574,6 +1587,29 @@ def venice_kind(name: str):
 def _usd(v) -> str:
     s = f"{float(v):.3f}".rstrip("0")
     return "$" + (s + "00" if s.endswith(".") else s + "0" if len(s.split(".")[1]) == 1 else s)
+
+
+def venice_v2v(model: dict) -> dict:
+    """How a model that takes a video as input wants its request built."""
+    c = (model.get("model_spec") or {}).get("constraints") or {}
+    mid = str(model.get("id", ""))
+    topaz = c.get("topaz") if isinstance(c.get("topaz"), dict) else {}
+    enhance = bool(topaz) or mid.startswith("topaz-")  # upscale, denoise, interpolate...: no prompt
+    motion = "motion-control" in mid                    # moves a character picture like the video
+    refs = "reference_image_min_short_side_pixels" in c and not enhance
+    return {"topaz": topaz, "enhance": enhance, "motion": motion,
+            "factors": [str(r) for r in c.get("resolutions") or [] if re.fullmatch(r"\d+x", str(r))],
+            "prompt": ("optional" if topaz.get("prompt") else "") if enhance
+                      else ("optional" if motion else "required"),
+            "pictures": "required" if motion else ("optional" if refs else "")}
+
+
+def venice_data_url(path: str) -> str:
+    ext = path.rsplit(".", 1)[-1].lower()
+    mime = VENICE_VIDEO_MIME.get(ext) or \
+        {"jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}.get(ext, "image/png")
+    with open(path, "rb") as fh:
+        return f"data:{mime};base64," + base64.b64encode(fh.read()).decode()
 
 
 def venice_usable(kind: str, models: list) -> list:
@@ -1613,7 +1649,8 @@ def venice_spec(kind: str, models: list, model_id: str = "") -> dict:
         raise ValueError("Venice lists no models for this right now.")
     by_id = {m["id"]: m for m in usable}
     cur = by_id.get(model_id) or next(
-        (m for m in usable if "default" in (m["model_spec"].get("traits") or [])), usable[0])
+        (m for m in usable if "default" in (m["model_spec"].get("traits") or [])), None) or next(
+        (m for m in usable if kind == "v2v" and "extend" in m["id"]), usable[0])
     ms = cur["model_spec"]
     c = ms.get("constraints") or {}
     seen: dict = {}
@@ -1641,8 +1678,10 @@ def venice_spec(kind: str, models: list, model_id: str = "") -> dict:
                      value=default if default in values else values[0])
 
     fields = [field("model", "Model", type="choice", value=cur["id"], reload=True, top=True,
-                    options=[{"id": m["id"], "label": model_label(m)} for m in usable]),
-              field("prompt", "Prompt", type="textarea", value="")]
+                    options=[{"id": m["id"], "label": model_label(m)} for m in usable])]
+    v2v = venice_v2v(cur) if kind == "v2v" else {}
+    if kind != "v2v" or v2v["prompt"]:
+        fields.append(field("prompt", "Prompt", type="textarea", value=""))
     steps = c.get("steps") or {}
     if kind == "image" and (steps.get("max") or 0) > 0:
         fields.append(field("negative_prompt", "Negative", type="textarea", value=""))
@@ -1671,17 +1710,47 @@ def venice_spec(kind: str, models: list, model_id: str = "") -> dict:
         fields.append(field("seed", "Seed", type="seed", value=0))
         fields.append(choice("format", "Format", ["png", "jpeg", "webp"], "png",
                              {"png": "PNG", "jpeg": "JPEG", "webp": "WebP"}))
-    if kind in ("video", "i2v"):
-        fields.append(choice("duration", "Length", c.get("durations") or ["5s"], "5s"))
-        if c.get("resolutions"):
+    if kind in ("video", "i2v", "v2v"):
+        durations = [str(d) for d in c.get("durations") or []]
+        if kind == "v2v":  # "Auto" means the result follows the source video: nothing to choose
+            durations = [d for d in durations if d.lower() != "auto"]
+        if durations or kind != "v2v":
+            fields.append(choice("duration", "Length to add" if "extend" in cur["id"] else "Length",
+                                 durations or ["5s"], "5s"))
+        if v2v.get("factors"):
+            fields.append(choice("upscale_factor", "Size", v2v["factors"], "2x",
+                                 {"1x": "Same size", "2x": "2x larger", "4x": "4x larger"}))
+        elif c.get("resolutions"):
             fields.append(choice("resolution", "Resolution", c["resolutions"], "720p"))
         if c.get("aspect_ratios"):
-            fields.append(choice("aspect_ratio", "Aspect ratio", c["aspect_ratios"], "16:9"))
+            ratios = [str(a) for a in c["aspect_ratios"]]
+            fields.append(choice("aspect_ratio", "Aspect ratio", ratios, next(
+                (a for a in ("auto", "adaptive") if kind == "v2v" and a in ratios), "16:9")))
         if c.get("audio_configurable"):
             fields.append(field("audio", "Sound", type="switch", value=True))
+        topaz = v2v.get("topaz") or {}
+        methods = [m for m in topaz.get("models") or [] if isinstance(m, dict) and m.get("value")]
+        if methods:
+            fields.append(choice("enhancement_model", "Method", [m["value"] for m in methods], "",
+                                 {str(m["value"]): str(m.get("display") or m["value"]) for m in methods}))
+        for sel in topaz.get("selects") or []:
+            opts = [str(o) for o in sel.get("options") or []]
+            if sel.get("param") in VENICE_SELECTS and opts:
+                label, unit, blank = VENICE_SELECTS[sel["param"]]
+                fields.append(choice(sel["param"], label, opts, str(sel.get("default") or ""),
+                                     {o: (o + unit if o else blank) for o in opts}))
+        for sl in topaz.get("sliders") or []:
+            if sl.get("param") in VENICE_SLIDERS:
+                fields.append(field(sl["param"], VENICE_SLIDERS[sl["param"]], type="number", integer=False,
+                                    value=sl.get("default", 0), min=sl.get("min", 0), max=sl.get("max", 1)))
     else:
         fields.append(field("safe_mode", "Blur adult content", type="switch", value=False))
-    if kind in ("edit", "i2v"):
+    if kind == "v2v":
+        fields.append(field("video", "Video", type="video", current=""))
+        if v2v["pictures"]:
+            fields.append(field("image", "Picture" if v2v["pictures"] == "required" else "Reference picture",
+                                type="image", current=""))
+    elif kind in ("edit", "i2v"):
         fields.append(field("image", "Picture", type="image", current=""))
 
     bits = [str(ms.get("description") or "").strip()]
@@ -1689,23 +1758,28 @@ def venice_spec(kind: str, models: list, model_id: str = "") -> dict:
         bits.append("Uncensored.")
     if ms.get("privacy"):
         bits.append("Venice privacy: " + str(ms["privacy"]) + ".")
-    if kind in ("video", "i2v"):
+    if kind in ("video", "i2v", "v2v"):
         bits.append("You are shown the price before a video starts.")
     return {"fields": fields, "sizes": None, "loras": [], "min_vram": 0, "blackwell": False,
-            "segmented": False, "venice": kind, "quote": kind in ("video", "i2v"),
+            "segmented": False, "venice": kind, "quote": kind in ("video", "i2v", "v2v"),
             "note": " ".join(b for b in bits if b)}
 
 
 def venice_body(kind: str, model: dict, values: dict, rng):
-    """Check the form values against the model's limits. Returns (request body, picture id)."""
+    """Check the form values against the model's limits.
+
+    Returns (request body, files). Each file is {"id", "field", "form"}: an uploaded input and
+    how run_venice() puts it into the body ("base64", "url" or "urls" for a one-item list).
+    """
     c = (model.get("model_spec") or {}).get("constraints") or {}
+    v2v = venice_v2v(model) if kind == "v2v" else {}
 
     def val(key, default=None):
         return values.get(f"v.{key}", default)
 
     def pick(key, allowed, default=None):
         allowed = [str(a) for a in allowed or []]
-        v = str(val(key) or "")
+        v = str(val(key) if val(key) is not None else "")
         return v if v in allowed else (default if default in allowed else (allowed[0] if allowed else None))
 
     def number(key, default, low, high, step=1):
@@ -1715,20 +1789,44 @@ def venice_body(kind: str, model: dict, values: dict, rng):
             n = default
         return max(low, min(high, round(n / step) * step))
 
-    prompt = str(val("prompt") or "").strip()
-    if not prompt:
+    def upload(key, filetype, needed, what):
+        ref = val(key)
+        if not isinstance(ref, dict) or ref.get("mode") != "upload" or not SAFE_INPUT.match(str(ref.get("id", ""))):
+            if needed:
+                raise ValueError(f"Choose a {what} first.")
+            return ""
+        if not ref["id"].lower().endswith(INPUT_EXTS[filetype]):
+            raise ValueError(f"That file is not a {what}.")
+        return ref["id"]
+
+    video = kind in ("video", "i2v", "v2v")
+    wants = v2v["prompt"] if kind == "v2v" else "required"
+    prompt = str(val("prompt") or "").strip() if wants else ""
+    if wants == "required" and not prompt:
         raise ValueError("Write a prompt first.")
-    video = kind in ("video", "i2v")
     limit = int(c.get("promptCharacterLimit") or c.get("prompt_character_limit") or (2500 if video else 7500))
     if len(prompt) > limit:
         raise ValueError(f"This model takes prompts of up to {limit} characters. Yours has {len(prompt)}.")
-    body = {"model": model["id"], "prompt": prompt}
-    picture = ""
-    if kind in ("edit", "i2v"):
-        ref = val("image")
-        if not isinstance(ref, dict) or ref.get("mode") != "upload" or not SAFE_INPUT.match(str(ref.get("id", ""))):
-            raise ValueError("Choose a picture first.")
-        picture = ref["id"]
+    body = {"model": model["id"]}
+    if prompt:
+        body["prompt"] = prompt
+    files = []
+    if kind == "edit":
+        files.append({"id": upload("image", "image", True, "picture"), "field": "image", "form": "base64"})
+    elif kind == "i2v":
+        files.append({"id": upload("image", "image", True, "picture"), "field": "image_url", "form": "url"})
+    elif kind == "v2v":
+        clip = upload("video", "video", True, "video")
+        if clip.rsplit(".", 1)[-1].lower() not in VENICE_VIDEO_MIME:
+            raise ValueError("Venice takes MP4, MOV or WebM videos.")
+        direct = c.get("video_input", True)  # Seedance edit takes its source as a reference clip
+        files.append({"id": clip, "field": "video_url" if direct else "reference_video_urls",
+                      "form": "url" if direct else "urls"})
+        if v2v["pictures"]:
+            pic = upload("image", "image", v2v["pictures"] == "required", "picture")
+            if pic:
+                files.append({"id": pic, "field": "image_url" if v2v["motion"] else "reference_image_urls",
+                              "form": "url" if v2v["motion"] else "urls"})
 
     if kind in ("image", "edit"):
         if c.get("aspectRatios"):
@@ -1761,16 +1859,49 @@ def venice_body(kind: str, model: dict, values: dict, rng):
         body["hide_watermark"] = True
         body["return_binary"] = False
     if video:
-        body["duration"] = pick("duration", c.get("durations"), "5s")
-        if not body["duration"]:
-            raise ValueError("Venice lists no lengths for this model.")
-        if c.get("resolutions"):
+        durations = [str(d) for d in c.get("durations") or []]
+        fixed = [d for d in durations if d.lower() != "auto"]
+        if kind != "v2v" or fixed:
+            body["duration"] = pick("duration", fixed if kind == "v2v" else durations, "5s")
+            if not body["duration"]:
+                raise ValueError("Venice lists no lengths for this model.")
+        elif not v2v["enhance"]:
+            body["duration"] = durations[0] if durations else "Auto"  # follows the source video
+        if v2v.get("factors"):
+            body["upscale_factor"] = int(pick("upscale_factor", v2v["factors"], "2x")[:-1])
+        elif c.get("resolutions"):
             body["resolution"] = pick("resolution", c["resolutions"], "720p")
         if c.get("aspect_ratios"):
-            body["aspect_ratio"] = pick("aspect_ratio", c["aspect_ratios"], "16:9")
+            ratios = [str(a) for a in c["aspect_ratios"]]
+            body["aspect_ratio"] = pick("aspect_ratio", ratios, next(
+                (a for a in ("auto", "adaptive") if kind == "v2v" and a in ratios), "16:9"))
         if c.get("audio_configurable"):
             body["audio"] = bool(val("audio", True))
-    return body, picture
+        topaz = v2v.get("topaz") or {}
+        methods = [m["value"] for m in topaz.get("models") or [] if isinstance(m, dict) and m.get("value")]
+        if methods:
+            body["enhancement_model"] = pick("enhancement_model", methods)
+        for sel in topaz.get("selects") or []:
+            param, opts = sel.get("param"), [str(o) for o in sel.get("options") or []]
+            if param in VENICE_SELECTS and opts:
+                chosen = pick(param, opts, str(sel.get("default") or ""))
+                if chosen:
+                    body[param] = chosen if param == "output_format" else int(chosen)
+        for sl in topaz.get("sliders") or []:
+            param, only = sl.get("param"), sl.get("only_for_models")
+            if param not in VENICE_SLIDERS or (only and body.get("enhancement_model") not in only):
+                continue
+            base = float(sl.get("default", 0))
+            try:
+                x = float(val(param, base))
+            except (TypeError, ValueError):
+                x = base
+            x = max(float(sl.get("min", 0)), min(float(sl.get("max", 1)), x))
+            if abs(x - base) > 1e-9:
+                body[param] = x  # Venice's own default is used when left alone
+        if topaz.get("h264_output"):
+            body["h264_output"] = True  # the default H.265 does not play in most browsers
+    return body, files
 
 
 def venice_error(status: int, text: str) -> str:
@@ -1794,7 +1925,7 @@ def venice_error(status: int, text: str) -> str:
 
 
 @app.function(image=image, secrets=[VENICE_SECRET], volumes={"/outputs": outputs_vol}, timeout=3900)
-def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""):
+def run_venice(job_id: str, kind: str, body: dict, meta: dict, files: list | None = None):
     import httpx
 
     def update(**kw):
@@ -1823,23 +1954,18 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""
             return r
 
     update(status="queued", text="Sending to Venice")
-    if picture:
+    if files:
         try:
             outputs_vol.reload()
         except Exception:
             pass
+    for f in files or []:
         try:
-            with open(f"/outputs/_inputs/{picture}", "rb") as fh:
-                encoded = base64.b64encode(fh.read()).decode()
+            url = venice_data_url(f"/outputs/_inputs/{f['id']}")
         except OSError:
-            update(status="failed", text="The picture is missing. Choose it again.")
+            update(status="failed", text="An input file is missing. Choose it again.")
             return
-        if kind == "edit":
-            body["image"] = encoded
-        else:
-            ext = picture.rsplit(".", 1)[-1].lower()
-            mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}.get(ext, "image/png")
-            body["image_url"] = f"data:{mime};base64,{encoded}"
+        body[f["field"]] = url.split(",", 1)[1] if f["form"] == "base64" else [url] if f["form"] == "urls" else url
 
     results: list = []  # (file name, bytes)
     try:
@@ -1878,7 +2004,7 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""
             ticket = {"model": body["model"], "queue_id": queue_id}
             update(status="running", text="Rendering on Venice", stage="Rendering on Venice",
                    venice_queue=queue_id)
-            video, fails = None, 0
+            video, vtype, fails = None, "", 0
             while video is None:
                 if time.time() - start > 3300:
                     update(status="failed", text="Stopped waiting for Venice after 55 minutes.")
@@ -1893,7 +2019,7 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""
                     continue
                 ctype = r.headers.get("content-type", "")
                 if r.status_code == 200 and ctype.startswith("video/"):
-                    video = r.content
+                    video, vtype = r.content, ctype
                     break
                 if r.status_code in (429, 500, 502, 503, 504) and fails < 12:
                     fails += 1
@@ -1914,7 +2040,7 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""
                     if got.status_code != 200:
                         update(status="failed", text=f"Could not download the video from Venice ({got.status_code}).")
                         return
-                    video = got.content
+                    video, vtype = got.content, got.headers.get("content-type", "")
                 elif status in ("", "PROCESSING", "QUEUED", "PENDING", "IN_PROGRESS"):
                     left = (state.get("average_execution_time") or 0) - (state.get("execution_duration") or 0)
                     eta = f"About {int(left // 60000)}:{int(left // 1000 % 60):02d} left" if left > 0 else ""
@@ -1923,7 +2049,8 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""
                     update(status="failed", text=f"Venice stopped the video ({status}). "
                                                  + str(state.get("error") or "")[:200])
                     return
-            results.append(("venice_video.mp4", video))
+            ext = {"video/quicktime": "mov", "video/webm": "webm"}.get(vtype.split(";")[0].strip(), "mp4")
+            results.append((f"venice_video.{ext}", video))
             try:  # tell Venice it can delete its copy
                 c.post("/video/complete", json=ticket, timeout=30)
             except Exception:
@@ -2560,41 +2687,43 @@ def web():
         return data
 
     def venice_request(kind: str, values: dict):
-        """(model, request body, picture id) for a filled-in Venice form, or a 400."""
+        """(model, request body, input files) for a filled-in Venice form, or a 400."""
         model_id = str(values.get("v.model", ""))
         model = next((m for m in venice_usable(kind, venice_models(kind)) if m["id"] == model_id), None)
         if model is None:
             raise HTTPException(status_code=400, detail="Venice no longer offers this model. Pick another.")
         try:
-            body, picture = venice_body(kind, model, values, random.SystemRandom())
+            body, files = venice_body(kind, model, values, random.SystemRandom())
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-        return model, body, picture
-
-    def venice_generate(kind: str, name: str, values: dict):
-        if not venice_key():
-            return JSONResponse({"error": "No Venice API key. " + VENICE_KEY_HELP}, status_code=400)
-        model, body, picture = venice_request(kind, values)
-        if picture:
-            path = f"/outputs/_inputs/{picture}"
+        for f in files:  # the uploads must still be on the volume, and small enough for Venice
+            path = f"/outputs/_inputs/{f['id']}"
             if not os.path.isfile(path):
                 try:
                     outputs_vol.reload()
                 except Exception:
                     pass
             if not os.path.isfile(path):
-                return JSONResponse({"error": "The picture is missing. Choose it again."}, status_code=400)
-            if os.path.getsize(path) > VENICE_IMAGE_MB * 1024 * 1024:
-                return JSONResponse({"error": f"Venice takes pictures up to {VENICE_IMAGE_MB} MB."},
-                                    status_code=400)
+                raise HTTPException(status_code=400, detail="An input file is missing. Choose it again.")
+            is_video = f["id"].rsplit(".", 1)[-1].lower() in VENICE_VIDEO_MIME
+            cap = VENICE_VIDEO_MB if is_video else VENICE_IMAGE_MB
+            if os.path.getsize(path) > cap * 1024 * 1024:
+                raise HTTPException(status_code=400, detail=(
+                    f"Venice jobs take {'videos' if is_video else 'pictures'} up to {cap} MB here."))
+        return model, body, files
+
+    def venice_generate(kind: str, name: str, values: dict):
+        if not venice_key():
+            return JSONResponse({"error": "No Venice API key. " + VENICE_KEY_HELP}, status_code=400)
+        model, body, files = venice_request(kind, values)
         label = VENICE_KINDS[kind]["label"]
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
-        meta = {"job": job_id, "workflow": label, "prompt": body["prompt"][:300], "created": time.time(),
+        meta = {"job": job_id, "workflow": label, "prompt": body.get("prompt", "")[:300], "created": time.time(),
                 "model": (model["model_spec"].get("name") or model["id"])}
         jobs[job_id] = {"status": "starting", "text": "Starting", "workflow": label,
                         "created": time.time(), "venice": True}
         jobs["latest"] = job_id
-        call = run_venice.spawn(job_id, kind, body, meta, picture)
+        call = run_venice.spawn(job_id, kind, body, meta, files)
         d = jobs.get(job_id) or {}
         d["call_id"] = getattr(call, "object_id", "")
         jobs[job_id] = d
@@ -2604,19 +2733,35 @@ def web():
     def venice_quote(payload: dict = Body(...)):
         """Price of a video before it is queued. usd is null when Venice gives no price."""
         kind = venice_kind(str(payload.get("workflow", "")))
-        if kind not in ("video", "i2v"):
+        if kind not in ("video", "i2v", "v2v"):
             raise HTTPException(status_code=400, detail="Prices are only quoted for videos.")
         if not venice_key():
             raise HTTPException(status_code=400, detail="No Venice API key. " + VENICE_KEY_HELP)
-        _, body, _ = venice_request(kind, payload.get("values") or {})
-        ask = {k: body[k] for k in ("model", "duration", "resolution", "aspect_ratio", "audio") if k in body}
-        try:
-            r = vc.post("/video/quote", json=ask, headers={"Authorization": f"Bearer {venice_key()}"})
-            if r.status_code != 200:
-                return {"usd": None, "error": venice_error(r.status_code, r.text)}
-            return {"usd": float(r.json()["quote"])}
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            return {"usd": None, "error": "Venice did not answer."}
+        model, body, files = venice_request(kind, payload.get("values") or {})
+        ask = {k: body[k] for k in ("model", "duration", "resolution", "aspect_ratio", "audio", "upscale_factor",
+                                    "enhancement_model", "target_fps", "slowdown_factor") if k in body}
+        clip = next((f for f in files if f["field"] in ("video_url", "reference_video_urls")), None)
+        if clip:  # priced by the source video: Venice reads its length from the file, or is told it
+            path = f"/outputs/_inputs/{clip['id']}"
+            if clip["field"] == "video_url":
+                ask["video_url"] = venice_data_url(path)
+            else:
+                try:
+                    ask["reference_video_total_duration"] = round(probe_video(path)["duration"], 2)
+                except Exception:
+                    pass
+        tries = [ask]
+        error = "Venice did not answer."
+        for attempt in tries:
+            try:
+                r = vc.post("/video/quote", json=attempt, timeout=180,
+                            headers={"Authorization": f"Bearer {venice_key()}"})
+                if r.status_code == 200:
+                    return {"usd": float(r.json()["quote"])}
+                error = venice_error(r.status_code, r.text)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                pass
+        return {"usd": None, "error": error}
 
     @api.get("/workflows", dependencies=[Depends(auth)])
     def workflows():
