@@ -6,6 +6,8 @@ and triggers the existing GitHub Actions workflows (deploy.yml, stop.yml).
 Needs Modal secret "comfy-control-secret" with keys:
   GITHUB_TOKEN    fine-grained token, repo Contents + Actions read/write
   PANEL_PASSWORD  password for the panel (username: anything)
+and Modal secret "venice-secret" with key:
+  VENICE_API_KEY  Venice inference key, for the "Venice" entries on the Create tab
 """
 
 import base64
@@ -607,10 +609,28 @@ function renderForm(saved) {
   refs = [];
   const texts = spec.fields.filter(f => f.type === 'textarea');
   const rank = { number: 0, text: 0, switch: 0, seed: 1, choice: 2 };
-  const settings = spec.fields.filter(f => f.type in rank)
+  const settings = spec.fields.filter(f => f.type in rank && !f.top)
     .map((f, i) => [f, i]).sort((a, b) => (rank[a[0].type] - rank[b[0].type]) || (a[1] - b[1])).map(x => x[0]);
   const refFields = spec.fields.filter(f => ['image', 'audio', 'video'].includes(f.type));
   const loraFields = spec.fields.filter(f => f.type === 'loras' || f.type === 'lora');
+
+  const optionIds = (f) => f.options.map(o => typeof o === 'string' ? o : o.id);
+  const tops = spec.fields.filter(f => f.top);
+  if (tops.length) {
+    const card = el('div', 'card group');
+    for (const f of tops) {
+      const key = f.node + '.' + f.input;
+      const [wrap, s] = selectEl(f.options, optionIds(f).includes(saved[key]) ? saved[key] : f.value);
+      card.appendChild(inlineRow(f.label, wrap));
+      refs.push({ key, get: () => s.value });
+      if (f.reload) s.onchange = () => {   // other models have other settings: rebuild the form
+        localStorage.setItem('vals:' + wfName, JSON.stringify(collect().values));
+        loadSpec();
+      };
+    }
+    form.appendChild(card);
+    if (spec.note) form.appendChild(el('p', 'group-note', spec.note));
+  }
 
   if (texts.length) {
     const card = el('div', 'card group');
@@ -636,12 +656,13 @@ function renderForm(saved) {
   for (const f of settings) {
     const key = f.node + '.' + (f.input || f.type);
     if (f.type === 'choice') {
-      const [wrap, s] = selectEl(f.options, saved[key] ?? f.value);
+      const [wrap, s] = selectEl(f.options, optionIds(f).includes(saved[key]) ? saved[key] : f.value);
       setCard.appendChild(inlineRow(f.label, wrap));
       refs.push({ key, get: () => s.value });
     } else if (f.type === 'number') {
       const i = el('input', 'num');
       i.type = 'number'; i.step = f.step ? String(f.step) : f.integer ? '1' : 'any'; i.value = saved[key] ?? f.value;
+      if (f.max != null) { i.max = String(f.max); if (Number(i.value) > f.max) i.value = f.max; }
       if (f.step) i.addEventListener('change', () => {
         const n = Number(i.value);
         if (Number.isFinite(n)) i.value = Math.max(f.step, Math.round(n / f.step) * f.step);
@@ -672,7 +693,7 @@ function renderForm(saved) {
 
   if (refFields.length) {
     const hasVideo = refFields.some(f => f.type === 'video');
-    const head = el('h3', 'sub-title', hasVideo ? 'Video' : 'References');
+    const head = el('h3', 'sub-title', hasVideo ? 'Video' : spec.venice ? 'Picture' : 'References');
     const card = el('div', 'card group');
     for (const f of refFields) {
       const key = f.node + '.' + f.input;
@@ -682,6 +703,7 @@ function renderForm(saved) {
     }
     const note = el('p', 'group-note', hasVideo
       ? 'Choose the video to upscale (up to 300 MB). Its sound is kept as it is.'
+      : spec.venice ? 'Choose the picture to work from (up to 25 MB). It is sent to Venice.'
       : 'Switch a reference off to leave it out. Kept files must still exist on the ComfyUI side; choose a new one if a run says a file is missing.');
     if (hasVideo && setCard.childElementCount) form.insertBefore(head, setCard);
     else form.appendChild(head);
@@ -732,10 +754,15 @@ async function loadSpec() {
   wfName = $('wf').value;
   localStorage.setItem('wf:last', wfName);
   $('create-form').replaceChildren(el('p', 'group-note', 'Loading workflow\u2026'));
+  const name = wfName;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('vals:' + name) || '{}') || {}; } catch (e) { saved = {}; }
   try {
-    spec = await api('/workflow/' + encodeURIComponent(wfName));
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem('vals:' + wfName) || '{}'); } catch (e) { saved = {}; }
+    let url = '/workflow/' + encodeURIComponent(name);
+    if (name.startsWith('venice:') && saved['v.model']) url += '?model=' + encodeURIComponent(saved['v.model']);
+    const got = await api(url);
+    if ($('wf').value !== name) return;   // another workflow was picked meanwhile
+    spec = got;
     renderForm(saved);
   } catch (e) {
     spec = null;
@@ -746,10 +773,10 @@ async function loadSpec() {
 
 async function loadWorkflows() {
   try {
-    const { workflows } = await api('/workflows');
+    const { workflows, venice = [] } = await api('/workflows');
     const s = $('wf');
     s.replaceChildren();
-    if (!workflows.length) {
+    if (!workflows.length && !venice.length) {
       $('create-form').replaceChildren(el('p', 'group-note',
         'No workflows yet. Add an API-format export to the workflows folder in the repo.'));
       return;
@@ -757,8 +784,13 @@ async function loadWorkflows() {
     for (const w of workflows) {
       const o = el('option', '', w.replace(/\.json$/i, '')); o.value = w; s.appendChild(o);
     }
+    if (venice.length) {
+      const group = el('optgroup'); group.label = 'Venice (no GPU needed)';
+      for (const v of venice) { const o = el('option', '', v.label); o.value = v.id; group.appendChild(o); }
+      s.appendChild(group);
+    }
     const last = localStorage.getItem('wf:last');
-    if (last && workflows.includes(last)) s.value = last;
+    if (last && (workflows.includes(last) || venice.some(v => v.id === last))) s.value = last;
     await loadSpec();
   } catch (e) {
     $('create-form').replaceChildren(el('p', 'group-note error', e.message));
@@ -768,10 +800,11 @@ async function loadWorkflows() {
 function updateGenerate() {
   const btn = $('gen-btn'), note = $('gen-note');
   const busy = watching !== null;
-  const ready = comfyState === 'running';
-  btn.disabled = !spec || busy || !ready;
+  const ready = comfyState === 'running' || !!(spec && spec.venice);
+  btn.disabled = !spec || busy || !ready || !!spec.blocked;
   btn.textContent = busy ? 'Generating\u2026' : 'Generate';
   note.replaceChildren();
+  if (spec && spec.blocked) note.append(spec.blocked);
   if (ready && !busy && spec && spec.blackwell && comfyGpu && !['RTX-PRO-6000', 'B200'].includes(comfyGpu)) {
     note.append('This workflow uses nvfp4 model files, which are made for Blackwell GPUs (RTX-PRO-6000, B200). On ' +
                 comfyGpu + ' it may crash or run out of memory. ');
@@ -921,6 +954,17 @@ async function generate() {
   const saved = Object.assign({}, values); if (size) saved.__size = size;
   localStorage.setItem('vals:' + wfName, JSON.stringify(saved));
   $('gen-btn').disabled = true;
+  if (spec.quote) {   // Venice videos cost real money per second: show the price first
+    let q;
+    try {
+      q = await api('/venice/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                       body: JSON.stringify({ workflow: wfName, values }) });
+    } catch (e) { toast(e.message, true); updateGenerate(); return; }
+    const ask = q.usd != null
+      ? 'Venice will charge about $' + q.usd.toFixed(2) + ' for this video. Generate it?'
+      : 'Venice gave no price for this video. ' + (q.error || '') + ' Generate it anyway?';
+    if (!confirm(ask)) { updateGenerate(); return; }
+  }
   renderJob({ status: 'starting', created: Date.now() / 1000 });
   try {
     const j = await api('/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1497,6 +1541,414 @@ def output_height(w: int, h: int, shorter: int) -> int:
     return height
 
 
+# ---------------------------------------------------------------------------
+# Venice: hosted models over their API. No GPU and no ComfyUI are involved; the
+# model list and each model's limits are read live from Venice's public /models.
+# ---------------------------------------------------------------------------
+VENICE_URL = "https://api.venice.ai/api/v1"
+VENICE_PREFIX = "venice:"
+VENICE_KINDS = {  # entry in the Workflow list -> Venice model type (and video sub-type)
+    "image": {"label": "Venice Image", "type": "image"},
+    "edit": {"label": "Venice Image Edit", "type": "inpaint"},
+    "video": {"label": "Venice Video", "type": "video", "model_type": "text-to-video"},
+    "i2v": {"label": "Venice Image to Video", "type": "video", "model_type": "image-to-video"},
+}
+VENICE_IMAGE_MB = 25
+VENICE_SECRET = modal.Secret.from_name("venice-secret")
+VENICE_KEY_HELP = ('Put a key named VENICE_API_KEY in the Modal secret "venice-secret", '
+                   "then deploy the panel again.")
+VENICE_HINTS = {
+    401: "Venice did not accept the API key, or this model needs a Pro account.",
+    402: "Your Venice API balance is too low for this.",
+    422: "Venice declined this under its content rules.",
+    429: "Venice is rate limiting, or the model is overloaded. Try again shortly.",
+    503: "This model is offline or at capacity. Try again, or pick another model.",
+}
+
+
+def venice_kind(name: str):
+    kind = name[len(VENICE_PREFIX):] if name.startswith(VENICE_PREFIX) else ""
+    return kind if kind in VENICE_KINDS else None
+
+
+def _usd(v) -> str:
+    s = f"{float(v):.3f}".rstrip("0")
+    return "$" + (s + "00" if s.endswith(".") else s + "0" if len(s.split(".")[1]) == 1 else s)
+
+
+def venice_usable(kind: str, models: list) -> list:
+    want = VENICE_KINDS[kind].get("model_type")
+    out = []
+    for m in models:
+        ms = m.get("model_spec") or {}
+        if not m.get("id") or ms.get("offline"):
+            continue
+        if want and (ms.get("constraints") or {}).get("model_type") != want:
+            continue
+        out.append(m)
+    return sorted(out, key=lambda m: (str((m.get("model_spec") or {}).get("name") or m["id"]).lower(), m["id"]))
+
+
+def venice_price(kind: str, ms: dict, resolution: str = "", quality: str = ""):
+    """USD for one result, or None when Venice lists no price (video is quoted per request)."""
+    p = ms.get("pricing") or {}
+    try:
+        if quality and resolution and quality in ((p.get("quality") or {}).get(resolution) or {}):
+            return float(p["quality"][resolution][quality]["usd"])
+        if resolution and resolution in (p.get("resolutions") or {}):
+            return float(p["resolutions"][resolution]["usd"])
+        flat = p.get("inpaint" if kind == "edit" else "generation")
+        if flat:
+            return float(flat["usd"])
+        tiers = [float(v["usd"]) for v in (p.get("resolutions") or {}).values()]
+        return min(tiers) if tiers else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def venice_spec(kind: str, models: list, model_id: str = "") -> dict:
+    """Form for one Venice model, in the same shape build_spec() gives for a workflow."""
+    usable = venice_usable(kind, models)
+    if not usable:
+        raise ValueError("Venice lists no models for this right now.")
+    by_id = {m["id"]: m for m in usable}
+    cur = by_id.get(model_id) or next(
+        (m for m in usable if "default" in (m["model_spec"].get("traits") or [])), usable[0])
+    ms = cur["model_spec"]
+    c = ms.get("constraints") or {}
+    seen: dict = {}
+    for m in usable:
+        n = m["model_spec"].get("name") or m["id"]
+        seen[n] = seen.get(n, 0) + 1
+
+    def model_label(m):
+        s = m["model_spec"]
+        n = s.get("name") or m["id"]
+        label = f"{n} ({m['id']})" if seen[n] > 1 else n
+        price = venice_price(kind, s)
+        if price is not None:
+            tiered = len((s.get("pricing") or {}).get("resolutions") or {}) > 1
+            label += f" \u00b7 {'from ' if tiered else ''}{_usd(price)}"
+        return label
+
+    def field(key, label, **kw):
+        return dict({"node": "v", "input": key, "label": label}, **kw)
+
+    def choice(key, label, values, default, labels=None):
+        values = [str(v) for v in values]
+        opts = [{"id": v, "label": (labels or {}).get(v, v)} for v in values]
+        return field(key, label, type="choice", options=opts,
+                     value=default if default in values else values[0])
+
+    fields = [field("model", "Model", type="choice", value=cur["id"], reload=True, top=True,
+                    options=[{"id": m["id"], "label": model_label(m)} for m in usable]),
+              field("prompt", "Prompt", type="textarea", value="")]
+    steps = c.get("steps") or {}
+    if kind == "image" and (steps.get("max") or 0) > 0:
+        fields.append(field("negative_prompt", "Negative", type="textarea", value=""))
+
+    if kind in ("image", "edit"):
+        if c.get("aspectRatios"):
+            fields.append(choice("aspect_ratio", "Aspect ratio", c["aspectRatios"],
+                                 str(c.get("defaultAspectRatio") or ("auto" if kind == "edit" else "1:1"))))
+        elif kind == "image":
+            step = int(c.get("widthHeightDivisor") or 8)
+            for key in ("width", "height"):
+                fields.append(field(key, key.capitalize(), type="number", value=1024, integer=True,
+                                    step=step, max=1280))
+        if c.get("resolutions"):
+            tiers = (ms.get("pricing") or {}).get("resolutions") or {}
+            labels = {r: f"{r} \u00b7 {_usd(t['usd'])}" for r, t in tiers.items()
+                      if isinstance(t, dict) and "usd" in t}
+            fields.append(choice("resolution", "Resolution", c["resolutions"],
+                                 str(c.get("defaultResolution") or ""), labels))
+    if kind == "image":
+        if c.get("qualities"):
+            fields.append(choice("quality", "Quality", c["qualities"], str(c.get("defaultQuality") or "")))
+        if (steps.get("max") or 0) > 0:
+            fields.append(field("steps", "Steps", type="number", integer=True, max=int(steps["max"]),
+                                value=int(steps.get("default") or steps["max"])))
+        fields.append(field("seed", "Seed", type="seed", value=0))
+        fields.append(choice("format", "Format", ["png", "jpeg", "webp"], "png",
+                             {"png": "PNG", "jpeg": "JPEG", "webp": "WebP"}))
+    if kind in ("video", "i2v"):
+        fields.append(choice("duration", "Length", c.get("durations") or ["5s"], "5s"))
+        if c.get("resolutions"):
+            fields.append(choice("resolution", "Resolution", c["resolutions"], "720p"))
+        if c.get("aspect_ratios"):
+            fields.append(choice("aspect_ratio", "Aspect ratio", c["aspect_ratios"], "16:9"))
+        if c.get("audio_configurable"):
+            fields.append(field("audio", "Sound", type="switch", value=True))
+    else:
+        fields.append(field("safe_mode", "Blur adult content", type="switch", value=False))
+    if kind in ("edit", "i2v"):
+        fields.append(field("image", "Picture", type="image", current=""))
+
+    bits = [str(ms.get("description") or "").strip()]
+    if ms.get("uncensored"):
+        bits.append("Uncensored.")
+    if ms.get("privacy"):
+        bits.append("Venice privacy: " + str(ms["privacy"]) + ".")
+    if kind in ("video", "i2v"):
+        bits.append("You are shown the price before a video starts.")
+    return {"fields": fields, "sizes": None, "loras": [], "min_vram": 0, "blackwell": False,
+            "segmented": False, "venice": kind, "quote": kind in ("video", "i2v"),
+            "note": " ".join(b for b in bits if b)}
+
+
+def venice_body(kind: str, model: dict, values: dict, rng):
+    """Check the form values against the model's limits. Returns (request body, picture id)."""
+    c = (model.get("model_spec") or {}).get("constraints") or {}
+
+    def val(key, default=None):
+        return values.get(f"v.{key}", default)
+
+    def pick(key, allowed, default=None):
+        allowed = [str(a) for a in allowed or []]
+        v = str(val(key) or "")
+        return v if v in allowed else (default if default in allowed else (allowed[0] if allowed else None))
+
+    def number(key, default, low, high, step=1):
+        try:
+            n = int(float(val(key, default)))
+        except (TypeError, ValueError):
+            n = default
+        return max(low, min(high, round(n / step) * step))
+
+    prompt = str(val("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("Write a prompt first.")
+    video = kind in ("video", "i2v")
+    limit = int(c.get("promptCharacterLimit") or c.get("prompt_character_limit") or (2500 if video else 7500))
+    if len(prompt) > limit:
+        raise ValueError(f"This model takes prompts of up to {limit} characters. Yours has {len(prompt)}.")
+    body = {"model": model["id"], "prompt": prompt}
+    picture = ""
+    if kind in ("edit", "i2v"):
+        ref = val("image")
+        if not isinstance(ref, dict) or ref.get("mode") != "upload" or not SAFE_INPUT.match(str(ref.get("id", ""))):
+            raise ValueError("Choose a picture first.")
+        picture = ref["id"]
+
+    if kind in ("image", "edit"):
+        if c.get("aspectRatios"):
+            body["aspect_ratio"] = pick("aspect_ratio", c["aspectRatios"], str(c.get("defaultAspectRatio") or ""))
+        elif kind == "image":
+            step = int(c.get("widthHeightDivisor") or 8)
+            body["width"] = number("width", 1024, 256, 1280, step)
+            body["height"] = number("height", 1024, 256, 1280, step)
+        if c.get("resolutions"):
+            body["resolution"] = pick("resolution", c["resolutions"], str(c.get("defaultResolution") or ""))
+        body["safe_mode"] = bool(val("safe_mode", False))
+    if kind == "image":
+        steps = c.get("steps") or {}
+        if c.get("qualities"):
+            body["quality"] = pick("quality", c["qualities"], str(c.get("defaultQuality") or ""))
+        if (steps.get("max") or 0) > 0:
+            body["steps"] = number("steps", int(steps.get("default") or steps["max"]), 1, int(steps["max"]))
+            negative = str(val("negative_prompt") or "").strip()
+            if negative:
+                body["negative_prompt"] = negative[:limit]
+        seed = val("seed")
+        if isinstance(seed, dict) and not seed.get("random", True):
+            try:
+                body["seed"] = max(-999_999_999, min(999_999_999, int(seed.get("value") or 0)))
+            except (TypeError, ValueError):
+                body["seed"] = 0
+        else:
+            body["seed"] = rng.randint(1, 999_999_999)
+        body["format"] = pick("format", ["png", "jpeg", "webp"], "png")
+        body["hide_watermark"] = True
+        body["return_binary"] = False
+    if video:
+        body["duration"] = pick("duration", c.get("durations"), "5s")
+        if not body["duration"]:
+            raise ValueError("Venice lists no lengths for this model.")
+        if c.get("resolutions"):
+            body["resolution"] = pick("resolution", c["resolutions"], "720p")
+        if c.get("aspect_ratios"):
+            body["aspect_ratio"] = pick("aspect_ratio", c["aspect_ratios"], "16:9")
+        if c.get("audio_configurable"):
+            body["audio"] = bool(val("audio", True))
+    return body, picture
+
+
+def venice_error(status: int, text: str) -> str:
+    """Plain words for a failed Venice call."""
+    msg = (text or "").strip()[:300]
+    try:
+        j = json.loads(text)
+        err = j.get("error", j) if isinstance(j, dict) else j
+        if isinstance(err, dict):
+            err = err.get("message") or err.get("type") or err.get("code") or json.dumps(err)
+        msg = str(err)[:300]
+        details = j.get("details") if isinstance(j, dict) else None
+        if isinstance(details, dict):
+            bad = [k for k in details if k != "_errors"]
+            if bad:
+                msg += " (check: " + ", ".join(bad[:6]) + ")"
+    except (ValueError, AttributeError):
+        pass
+    hint = VENICE_HINTS.get(status)
+    return f"{hint} Venice said: {msg}" if hint else f"Venice error {status}: {msg}"
+
+
+@app.function(image=image, secrets=[VENICE_SECRET], volumes={"/outputs": outputs_vol}, timeout=3900)
+def run_venice(job_id: str, kind: str, body: dict, meta: dict, picture: str = ""):
+    import httpx
+
+    def update(**kw):
+        d = jobs.get(job_id) or {}
+        if d.get("status") == "cancelled":
+            raise SystemExit(0)  # job was ended from the app
+        d.update(kw)
+        d["updated"] = time.time()
+        jobs[job_id] = d
+
+    start = time.time()
+    key = os.environ.get("VENICE_API_KEY", "").strip()
+    if not key:
+        update(status="failed", text="No Venice API key. " + VENICE_KEY_HELP)
+        return
+    c = httpx.Client(base_url=VENICE_URL, headers={"Authorization": f"Bearer {key}"},
+                     timeout=httpx.Timeout(600, connect=30), follow_redirects=True)
+
+    def post(path: str, payload: dict):
+        """POST, retrying only when Venice refused before doing any work."""
+        for attempt in range(3):
+            r = c.post(path, json=payload)
+            if r.status_code in (429, 503) and attempt < 2:
+                time.sleep(8 * (attempt + 1))
+                continue
+            return r
+
+    update(status="queued", text="Sending to Venice")
+    if picture:
+        try:
+            outputs_vol.reload()
+        except Exception:
+            pass
+        try:
+            with open(f"/outputs/_inputs/{picture}", "rb") as fh:
+                encoded = base64.b64encode(fh.read()).decode()
+        except OSError:
+            update(status="failed", text="The picture is missing. Choose it again.")
+            return
+        if kind == "edit":
+            body["image"] = encoded
+        else:
+            ext = picture.rsplit(".", 1)[-1].lower()
+            mime = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}.get(ext, "image/png")
+            body["image_url"] = f"data:{mime};base64,{encoded}"
+
+    results: list = []  # (file name, bytes)
+    try:
+        if kind == "image":
+            update(status="running", text="Generating on Venice", stage="Generating on Venice")
+            r = post("/image/generate", body)
+            if r.status_code != 200:
+                update(status="failed", text=venice_error(r.status_code, r.text))
+                return
+            ext = {"jpeg": "jpg"}.get(body.get("format", "png"), body.get("format", "png"))
+            for i, b64 in enumerate(r.json().get("images") or [], start=1):
+                results.append((f"venice_{i}.{ext}", base64.b64decode(b64)))
+            if not results:
+                update(status="failed", text="Venice returned no image. It may have been held back "
+                                             "under its content rules.")
+                return
+        elif kind == "edit":
+            update(status="running", text="Editing on Venice", stage="Editing on Venice")
+            r = post("/image/edit", body)
+            ctype = r.headers.get("content-type", "")
+            if r.status_code != 200 or not ctype.startswith("image/"):
+                update(status="failed", text=venice_error(r.status_code, r.text))
+                return
+            ext = {"image/jpeg": "jpg", "image/webp": "webp"}.get(ctype.split(";")[0].strip(), "png")
+            results.append((f"venice_edit.{ext}", r.content))
+        else:
+            r = post("/video/queue", body)
+            if r.status_code != 200:
+                update(status="failed", text=venice_error(r.status_code, r.text))
+                return
+            queued = r.json()
+            queue_id, link = queued.get("queue_id"), queued.get("download_url")
+            if not queue_id:
+                update(status="failed", text="Venice did not return a job id for the video.")
+                return
+            ticket = {"model": body["model"], "queue_id": queue_id}
+            update(status="running", text="Rendering on Venice", stage="Rendering on Venice",
+                   venice_queue=queue_id)
+            video, fails = None, 0
+            while video is None:
+                if time.time() - start > 3300:
+                    update(status="failed", text="Stopped waiting for Venice after 55 minutes.")
+                    return
+                time.sleep(5)
+                try:
+                    r = c.post("/video/retrieve", json=ticket)
+                except httpx.HTTPError:
+                    fails += 1
+                    if fails > 12:
+                        raise
+                    continue
+                ctype = r.headers.get("content-type", "")
+                if r.status_code == 200 and ctype.startswith("video/"):
+                    video = r.content
+                    break
+                if r.status_code in (429, 500, 502, 503, 504) and fails < 12:
+                    fails += 1
+                    continue
+                if r.status_code != 200:
+                    update(status="failed", text=venice_error(r.status_code, r.text))
+                    return
+                fails = 0
+                state = r.json()
+                status = str(state.get("status", "")).upper()
+                if status == "COMPLETED":
+                    link = state.get("download_url") or link
+                    if not link:
+                        update(status="failed", text="Venice finished the video but gave no download link.")
+                        return
+                    update(status="saving", text="Downloading the video")
+                    got = httpx.get(link, timeout=600, follow_redirects=True)
+                    if got.status_code != 200:
+                        update(status="failed", text=f"Could not download the video from Venice ({got.status_code}).")
+                        return
+                    video = got.content
+                elif status in ("", "PROCESSING", "QUEUED", "PENDING", "IN_PROGRESS"):
+                    left = (state.get("average_execution_time") or 0) - (state.get("execution_duration") or 0)
+                    eta = f"About {int(left // 60000)}:{int(left // 1000 % 60):02d} left" if left > 0 else ""
+                    update(status="running", text="Rendering on Venice", stage="Rendering on Venice", node=eta)
+                else:
+                    update(status="failed", text=f"Venice stopped the video ({status}). "
+                                                 + str(state.get("error") or "")[:200])
+                    return
+            results.append(("venice_video.mp4", video))
+            try:  # tell Venice it can delete its copy
+                c.post("/video/complete", json=ticket, timeout=30)
+            except Exception:
+                pass
+    except httpx.HTTPError as exc:
+        update(status="failed", text=f"Could not reach Venice ({exc.__class__.__name__}).")
+        return
+
+    update(status="saving", text="Saving results")
+    folder = f"/outputs/{job_id}"
+    os.makedirs(folder, exist_ok=True)
+    files = []
+    for name, data in results:
+        with open(f"{folder}/{name}", "wb") as fh:
+            fh.write(data)
+        files.append(name)
+    meta = dict(meta, files=files, seconds=round(time.time() - start))
+    if "seed" in body:
+        meta["seed"] = body["seed"]
+    with open(f"{folder}/meta.json", "w") as fh:
+        json.dump(meta, fh)
+    outputs_vol.commit()
+    update(status="done", text="Done", files=files, seconds=meta["seconds"])
+
+
 @app.function(image=image, volumes={"/outputs": outputs_vol}, timeout=6 * 3600)
 def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
     import shutil
@@ -1855,7 +2307,7 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 
 @app.function(
     image=image,
-    secrets=[modal.Secret.from_name("comfy-control-secret")],
+    secrets=[modal.Secret.from_name("comfy-control-secret"), VENICE_SECRET],
     volumes={"/outputs": outputs_vol},
     scaledown_window=120,
 )
@@ -2083,22 +2535,118 @@ def web():
         except Exception:
             return {}
 
+    # ---------- Venice ----------
+    vc = httpx.Client(base_url=VENICE_URL, timeout=30)
+    venice_cache: dict = {}  # model type -> (fetched at, models)
+
+    def venice_key() -> str:
+        return os.environ.get("VENICE_API_KEY", "").strip()
+
+    def venice_models(kind: str) -> list:
+        mtype = VENICE_KINDS[kind]["type"]
+        hit = venice_cache.get(mtype)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        try:
+            r = vc.get("/models", params={"type": mtype})
+            data = r.json().get("data") if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            data = None
+        if not isinstance(data, list):
+            if hit:
+                return hit[1]  # Venice is unreachable: keep using the last list
+            raise HTTPException(status_code=502, detail="Could not load the model list from Venice. Try again.")
+        venice_cache[mtype] = (time.time(), data)
+        return data
+
+    def venice_request(kind: str, values: dict):
+        """(model, request body, picture id) for a filled-in Venice form, or a 400."""
+        model_id = str(values.get("v.model", ""))
+        model = next((m for m in venice_usable(kind, venice_models(kind)) if m["id"] == model_id), None)
+        if model is None:
+            raise HTTPException(status_code=400, detail="Venice no longer offers this model. Pick another.")
+        try:
+            body, picture = venice_body(kind, model, values, random.SystemRandom())
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        return model, body, picture
+
+    def venice_generate(kind: str, name: str, values: dict):
+        if not venice_key():
+            return JSONResponse({"error": "No Venice API key. " + VENICE_KEY_HELP}, status_code=400)
+        model, body, picture = venice_request(kind, values)
+        if picture:
+            path = f"/outputs/_inputs/{picture}"
+            if not os.path.isfile(path):
+                try:
+                    outputs_vol.reload()
+                except Exception:
+                    pass
+            if not os.path.isfile(path):
+                return JSONResponse({"error": "The picture is missing. Choose it again."}, status_code=400)
+            if os.path.getsize(path) > VENICE_IMAGE_MB * 1024 * 1024:
+                return JSONResponse({"error": f"Venice takes pictures up to {VENICE_IMAGE_MB} MB."},
+                                    status_code=400)
+        label = VENICE_KINDS[kind]["label"]
+        job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
+        meta = {"job": job_id, "workflow": label, "prompt": body["prompt"][:300], "created": time.time(),
+                "model": (model["model_spec"].get("name") or model["id"])}
+        jobs[job_id] = {"status": "starting", "text": "Starting", "workflow": label,
+                        "created": time.time(), "venice": True}
+        jobs["latest"] = job_id
+        call = run_venice.spawn(job_id, kind, body, meta, picture)
+        d = jobs.get(job_id) or {}
+        d["call_id"] = getattr(call, "object_id", "")
+        jobs[job_id] = d
+        return {"job": job_id}
+
+    @api.post("/venice/quote", dependencies=[Depends(auth)])
+    def venice_quote(payload: dict = Body(...)):
+        """Price of a video before it is queued. usd is null when Venice gives no price."""
+        kind = venice_kind(str(payload.get("workflow", "")))
+        if kind not in ("video", "i2v"):
+            raise HTTPException(status_code=400, detail="Prices are only quoted for videos.")
+        if not venice_key():
+            raise HTTPException(status_code=400, detail="No Venice API key. " + VENICE_KEY_HELP)
+        _, body, _ = venice_request(kind, payload.get("values") or {})
+        ask = {k: body[k] for k in ("model", "duration", "resolution", "aspect_ratio", "audio") if k in body}
+        try:
+            r = vc.post("/video/quote", json=ask, headers={"Authorization": f"Bearer {venice_key()}"})
+            if r.status_code != 200:
+                return {"usd": None, "error": venice_error(r.status_code, r.text)}
+            return {"usd": float(r.json()["quote"])}
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return {"usd": None, "error": "Venice did not answer."}
+
     @api.get("/workflows", dependencies=[Depends(auth)])
     def workflows():
+        venice = [{"id": VENICE_PREFIX + k, "label": v["label"]} for k, v in VENICE_KINDS.items()]
         r = gh.get(f"/repos/{REPO}/contents/{WORKFLOW_DIR}", params={"ref": BRANCH})
         if r.status_code == 404:
-            return {"workflows": []}
+            return {"workflows": [], "venice": venice}
         r.raise_for_status()
         names = sorted((f["name"] for f in r.json() if f.get("name", "").endswith(".json")), key=str.lower)
-        return {"workflows": names}
+        return {"workflows": names, "venice": venice}
 
     @api.get("/workflow/{name}", dependencies=[Depends(auth)])
-    def workflow(name: str):
+    def workflow(name: str, model: str = ""):
+        kind = venice_kind(name)
+        if kind:
+            try:
+                spec = venice_spec(kind, venice_models(kind), model)
+            except ValueError as exc:
+                raise HTTPException(status_code=502, detail=str(exc))
+            if not venice_key():
+                spec["blocked"] = "No Venice API key yet. " + VENICE_KEY_HELP
+            return spec
         return build_spec(load_template(name), current_lists())
 
     @api.post("/generate", dependencies=[Depends(auth)])
     def generate(payload: dict = Body(...)):
         name = str(payload.get("workflow", ""))
+        kind = venice_kind(name)
+        if kind:
+            return venice_generate(kind, name, payload.get("values") or {})
         state = summarize()["state"]
         if state != "running":
             return JSONResponse({"error": "ComfyUI is not running. Deploy it in the Control tab first."},
@@ -2138,7 +2686,8 @@ def web():
             return {"status": "none"}
         d = jobs.get(job_id) or {"status": "none"}
         # a job left running while ComfyUI is stopped can never finish: close it
-        if d.get("status") in ACTIVE_STATES and time.time() - d.get("updated", d.get("created", 0)) > 120:
+        if d.get("status") in ACTIVE_STATES and not d.get("venice") \
+                and time.time() - d.get("updated", d.get("created", 0)) > 120:
             now = time.time()
             if now - state_cache["at"] > 30:
                 try:
