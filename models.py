@@ -217,30 +217,19 @@ models += [
     {"repo_id": "Sentinel7/minimax-h3-image", "filename": "380283/3482304/deepthroat_v1.safetensors", "model_dir": "loras"},
 ]
 
-# --- Ideogram 4.0 (native in ComfyUI 0.46.0; non-commercial weights licence) ---
-# DiT: fp8_scaled = direct repackage of Ideogram's own fp8 release (no bf16 was published).
-# Sampling needs BOTH the conditional and the unconditional transformer (DualModelGuider).
-# Text encoder: stock Qwen3-VL-8B at full bf16. In the panel workflow it also writes the
-# JSON caption from a plain prompt (magic prompt), so no extra LLM is needed.
-# VAE: flux2-vae.safetensors, already downloaded above for MOSS-Image (identical file).
-models += [
-    {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "Comfy-Org/Ideogram-4", "filename": "diffusion_models/ideogram4_unconditional_fp8_scaled.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_8b_bf16.safetensors", "model_dir": "text_encoders"},
-]
-
 # --- Ideogram 4.6-dev (native from ComfyUI 0.48.0; non-commercial weights licence) ---
 # GATED repo: the Hugging Face account behind HF_TOKEN must accept the licence on
 # https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy first, or the deploy fails here.
 # One DiT for text-to-image and editing (no unconditional model, BasicGuider, 12 steps).
-# Text encoder: same Qwen3-VL-8B bf16 as Ideogram 4 (above); the magic prompt LoRA goes on
-# that encoder only, for the Ideogram46MagicPrompt node. VAE: flux2-vae (already present).
+# Text encoder: stock Qwen3-VL-8B at full bf16; the magic prompt LoRA goes on that encoder
+# only, for the Ideogram46MagicPrompt node. VAE: flux2-vae (already downloaded for MOSS-Image).
 models += [
     {"repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy", "filename": "diffusion_models/ideogram_4.6_bf16.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy", "filename": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "Comfy-Org/Qwen3-VL", "filename": "text_encoders/qwen3vl_8b_bf16.safetensors", "model_dir": "text_encoders"},
 ]
 
-# --- SeedVR2 3B (native ComfyUI nodes): video/image upscaling ---
+# --- SeedVR2 3B (native ComfyUI nodes): image upscaling ---
 models += [
     {"repo_id": "Comfy-Org/SeedVR2", "filename": "diffusion_models/seedvr2_3b_int8_convrot.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/SeedVR2", "filename": "vae/seedvr2_ema_vae_fp16.safetensors", "model_dir": "vae"},
