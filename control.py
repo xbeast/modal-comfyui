@@ -1904,6 +1904,31 @@ def venice_body(kind: str, model: dict, values: dict, rng):
     return body, files
 
 
+def browser_playable(video: bytes, job_id: str) -> bytes:
+    """Some Venice models return H.265, which most browsers cannot play: re-encode those to
+    H.264 at near-lossless quality. HDR and anything that fails to convert is returned as it is."""
+    import shutil
+    work = f"/tmp/venice-{job_id}"
+    try:
+        os.makedirs(work, exist_ok=True)
+        with open(f"{work}/in.mp4", "wb") as fh:
+            fh.write(video)
+        info = json.loads(_ffmpeg(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=codec_name,color_transfer", "-of", "json", f"{work}/in.mp4"]))
+        stream = (info.get("streams") or [{}])[0]
+        if stream.get("codec_name") != "hevc" or stream.get("color_transfer") in ("smpte2084", "arib-std-b67"):
+            return video
+        _ffmpeg(["ffmpeg", "-y", "-v", "error", "-i", f"{work}/in.mp4", "-c:v", "libx264", "-crf", "15",
+                 "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
+                 f"{work}/out.mp4"], timeout=3000)
+        with open(f"{work}/out.mp4", "rb") as fh:
+            return fh.read()
+    except Exception:
+        return video
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def venice_error(status: int, text: str) -> str:
     """Plain words for a failed Venice call."""
     msg = (text or "").strip()[:300]
@@ -2050,6 +2075,9 @@ def run_venice(job_id: str, kind: str, body: dict, meta: dict, files: list | Non
                                                  + str(state.get("error") or "")[:200])
                     return
             ext = {"video/quicktime": "mov", "video/webm": "webm"}.get(vtype.split(";")[0].strip(), "mp4")
+            if ext == "mp4":
+                update(status="saving", text="Saving results")
+                video = browser_playable(video, job_id)
             results.append((f"venice_video.{ext}", video))
             try:  # tell Venice it can delete its copy
                 c.post("/video/complete", json=ticket, timeout=30)
