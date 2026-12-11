@@ -242,3 +242,4 @@ models += [
     {"repo_id": "lvladikov/Kandinsky-ImageSR-2.0-Prune-2.7B", "filename": "kandinsky_imagesr_2.0_2.7B.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/z_image_turbo", "filename": "split_files/vae/ae.safetensors", "model_dir": "vae"},
 ]
+models += [{"repo_id": "RazzzHF/Realism_Engine_Ideogram_4.6", "filename": "Realism_Engine_Ideogram_4_6_V1.safetensors", "model_dir": "loras"}]
