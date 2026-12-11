@@ -243,21 +243,3 @@ models += [
     {"repo_id": "Comfy-Org/z_image_turbo", "filename": "split_files/vae/ae.safetensors", "model_dir": "vae"},
 ]
 models += [{"repo_id": "RazzzHF/Realism_Engine_Ideogram_4.6", "filename": "Realism_Engine_Ideogram_4_6_V1.safetensors", "model_dir": "loras"}]
-
-# =====================================================================
-# SCAIL-2 (zai-org, MIT): replaces a tracked person in a video with the character from a
-# reference picture, keeping the motion. Built on Wan 2.1 14B; native in ComfyUI
-# (WanSCAILToVideo, SCAIL2ColoredMask, SAM3 tracking). About 42 GiB.
-# Used by workflows/SCAIL-2 Character Replace.json
-# =====================================================================
-models += [
-    {"repo_id": "Comfy-Org/SCAIL-2", "filename": "diffusion_models/wan2.1_14B_SCAIL_2_fp16.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "Comfy-Org/SCAIL-2", "filename": "loras/wan2.1_SCAIL_2_DPO_lora_bf16.safetensors", "model_dir": "loras"},
-    # speed LoRA: 6 steps at CFG 1 instead of 40 steps at CFG 5
-    {"repo_id": "Kijai/WanVideo_comfy", "filename": "Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "model_dir": "loras"},
-    {"repo_id": "Comfy-Org/Wan_2.1_ComfyUI_repackaged", "filename": "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", "model_dir": "text_encoders"},
-    {"repo_id": "Comfy-Org/Wan_2.1_ComfyUI_repackaged", "filename": "split_files/clip_vision/clip_vision_h.safetensors", "model_dir": "clip_vision"},
-    {"repo_id": "Kijai/WanVideo_comfy", "filename": "Wan2_1_VAE_bf16.safetensors", "model_dir": "vae"},
-    # SAM 3.1: finds and tracks the person to replace
-    {"repo_id": "Comfy-Org/sam3.1", "filename": "checkpoints/sam3.1_multiplex_fp16.safetensors", "model_dir": "checkpoints"},
-]
