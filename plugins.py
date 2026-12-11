@@ -45,10 +45,4 @@ comfy_plugins_ext = [
         "&& cp -r /tmp/lvnodes/comfyui/ComfyUI-Kandinsky-ImageSR ../ComfyUI-Kandinsky-ImageSR "
         "&& test -f ../ComfyUI-Kandinsky-ImageSR/__init__.py && rm -rf /tmp/lvnodes",
     ]},
-
-    # Vidu S3 (video editing from a prompt and reference pictures). Community port of
-    # shengshu-ai/Vidu-S3 that runs on one GPU. Pinned to a release tag: its lock file names
-    # the exact weight files, which models.py downloads (see "Vidu S3 Editing Mini" there).
-    {"url": "https://github.com/T8mars/Comfyui-Vidu-S3-T8.git", "branch": "v0.3.1",
-     "requirements": ["requirements.txt"], "ext_deps": ["imageio-ffmpeg"]},
 ]

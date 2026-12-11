@@ -1227,7 +1227,7 @@ def latent_presets(graph):
 
 
 SEED_KEYS = ("seed", "noise_seed")
-HEAVY_PREFIXES = ("MiniMaxH3", "T8ViduS3")  # workflows that need a 48 GB+ GPU
+HEAVY_PREFIXES = ("MiniMaxH3", "WanSCAIL")  # workflows that need a 48 GB+ GPU
 SIZE_STEP_PREFIXES = ("MiniMaxH3",)  # width/height must be multiples of 32
 INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
               "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a"),
@@ -1242,6 +1242,12 @@ TITLE_OPTIONS = re.compile(r"^(.*?)\s*\[([^\]]+)\]\s*$")  # "@Resolution [720p=7
 SEGMENT_PIXEL_FRAMES = 500_000_000
 SEGMENT_CONTEXT = 4          # extra frames on each side of a part, trimmed after upscaling
 MAX_VIDEO_SECONDS = 180
+# Chained video jobs ($Chunk / $Sample / $Decode / $Join nodes, SCAIL-2): the model makes a
+# video in chunks of CHAIN_FRAMES, each continuing from the last CHAIN_OVERLAP frames of the
+# one before. All chunks run in one prompt; the app adds a copy of the chunk nodes per chunk.
+CHAIN_FRAMES = 81
+CHAIN_OVERLAP = 5
+CHAIN_MAX_CHUNKS = 12   # 917 frames: about 30 s at 30 fps
 
 
 def pretty_label(raw: str) -> str:
@@ -1342,7 +1348,8 @@ def build_spec(graph, lists):
               for n in graph.values() for v in n.get("inputs", {}).values())
     return {"fields": others + refs, "sizes": latent_presets(graph),
             "loras": lists.get("loras", []), "min_vram": 48 if heavy else 0,
-            "blackwell": fp4, "segmented": find_titled(graph, "$Segment") is not None}
+            "blackwell": fp4, "segmented": find_titled(graph, "$Segment") is not None,
+            "chained": find_titled(graph, "$Chunk") is not None}
 
 
 def find_titled(graph, title: str):
@@ -1439,8 +1446,6 @@ def apply_values(graph, spec, values, size, job_id, rng):
 
 def friendly_stage(class_type: str, title: str) -> str:
     ct = class_type.lower()
-    if ct == "t8vidus3editing":
-        return "Editing the video"
     if "sampler" in ct or "ksampler" in ct:
         return "Sampling"
     if "vaedecode" in ct.replace(" ", "") or "decode" in ct:
@@ -1543,6 +1548,84 @@ def output_height(w: int, h: int, shorter: int) -> int:
             break
         height += 2
     return height
+
+
+def plan_chunks(frames: int) -> list:
+    """Split `frames` into chunks for a chained job: a list of (frame_offset, length).
+
+    Lengths are 4n+1 (the video VAE packs 4 frames per latent). Every chunk after the first
+    starts with CHAIN_OVERLAP frames repeated from the one before, which are cut off again
+    when the chunks are joined. Up to 3 frames at the very end may be dropped.
+    """
+    def fit(n):
+        return (min(n, CHAIN_FRAMES) - 1) // 4 * 4 + 1
+    if frames < 5:
+        raise ValueError("The video is too short. It needs at least 5 frames.")
+    chunks = [(0, fit(frames))]
+    done = chunks[0][1]
+    while frames - done >= 4:
+        start = done - CHAIN_OVERLAP
+        length = fit(frames - start)
+        chunks.append((done, length))  # the node itself steps back by the overlap
+        done = start + length
+    if len(chunks) > CHAIN_MAX_CHUNKS:
+        limit = CHAIN_FRAMES + (CHAIN_MAX_CHUNKS - 1) * (CHAIN_FRAMES - CHAIN_OVERLAP)
+        raise ValueError(f"The video has {frames} frames. The limit is {limit}; trim it first.")
+    return chunks
+
+
+def chain_size(w: int, h: int, shorter: int) -> tuple:
+    """Output width and height: the shorter side close to `shorter`, both multiples of 32."""
+    scale = shorter / max(1, min(w, h))
+    return tuple(max(64, round(n * scale / 32) * 32) for n in (w, h))
+
+
+def expand_chain(graph: dict, frames: int, w: int, h: int, shorter: int) -> tuple:
+    """Fill in a chained workflow for one video: frame size, chunk lengths and, for every
+    chunk after the first, copies of the $Chunk / $Sample / $Decode nodes that continue
+    from the chunk before. Returns (graph, number of chunks)."""
+    ids = {t: find_titled(graph, "$" + t) for t in ("Chunk", "Sample", "Decode", "Join")}
+    missing = [t for t, nid in ids.items() if nid is None]
+    if missing:
+        raise ValueError("The workflow has no $" + ", $".join(missing) + " node.")
+    g = json.loads(json.dumps(graph))
+    chunks = plan_chunks(frames)
+    width, height = chain_size(w, h, shorter)
+    size = find_titled(g, "$Size")
+    if size:
+        g[size]["inputs"].update(width=width, height=height)
+    first = g[ids["Chunk"]]["inputs"]
+    first.update(width=width, height=height, length=chunks[0][1], video_frame_offset=0)
+    first.pop("previous_frames", None)
+    total = len(chunks)
+    for t in ("Chunk", "Sample", "Decode"):
+        g[ids[t]]["_meta"]["title"] = f"$Part 1 of {total}"
+    out = [ids["Decode"], 0]      # frames made so far by the newest chunk
+    joined = out                  # all frames so far
+    for k, (offset, length) in enumerate(chunks[1:], start=2):
+        def copy(t, **changes):
+            node = json.loads(json.dumps(graph[ids[t]]))
+            node["_meta"] = {"title": f"$Part {k} of {total}"}
+            node["inputs"].update(changes)
+            g[f"{ids[t]}_{k}"] = node
+            return f"{ids[t]}_{k}"
+        chunk = copy("Chunk", width=width, height=height, length=length, video_frame_offset=offset,
+                     previous_frames=out)
+        sample = copy("Sample", positive=[chunk, 0], negative=[chunk, 1], latent_image=[chunk, 2])
+        decode = copy("Decode", samples=[sample, graph[ids["Decode"]]["inputs"]["samples"][1]])
+
+        def add(name, class_type, **inputs):
+            g[f"{name}_{k}"] = {"class_type": class_type, "_meta": {"title": f"$Part {k} of {total}"},
+                                "inputs": inputs}
+            return [f"{name}_{k}", 0]
+        # drop the repeated frames, then match colours to the last frame before them
+        fresh = add("fresh", "ImageFromBatch", image=[decode, 0], batch_index=CHAIN_OVERLAP, length=4096)
+        last = add("last", "ImageFromBatch", image=out, batch_index=-1, length=1)
+        out = add("colour", "ColorTransfer", image_target=fresh, image_ref=last, method="reinhard_lab",
+                  source_stats="per_frame", strength=1.0)
+        joined = add("join", "ImageBatch", image1=joined, image2=out)
+    g[ids["Join"]]["inputs"]["images"] = joined
+    return g, total
 
 
 # ---------------------------------------------------------------------------
@@ -2164,7 +2247,11 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
     seg_node, trim_node = find_titled(graph, "$Segment"), find_titled(graph, "$Trim")
     segmented = seg_node is not None and trim_node is not None
     uploads = list(uploads or [])
-    video_up = next((u for u in uploads if u.get("kind") == "video"), None) if segmented else None
+    chained = not segmented and find_titled(graph, "$Chunk") is not None
+    video_up = next((u for u in uploads if u.get("kind") == "video"), None) if segmented or chained else None
+    if chained and not video_up:
+        update(status="failed", text="Choose a video first.")
+        return
     if segmented and not video_up:
         update(status="failed", text="Choose a video to upscale first.")
         return
@@ -2433,6 +2520,58 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
         finally:
             shutil.rmtree(work, ignore_errors=True)
         meta = dict(meta, parts=len(parts), frames=frames)
+    elif chained:
+        work = f"/tmp/{job_id}"
+        os.makedirs(work, exist_ok=True)
+        try:
+            try:
+                src = f"/outputs/_inputs/{video_up['id']}"
+                update(status="queued", text="Preparing video")
+                info = probe_video(src)
+                # constant frame rate, no audio: frame numbers then map exactly onto time
+                norm = f"{work}/{video_up['id'].rsplit('.', 1)[0]}_cfr.mp4"
+                _ffmpeg(["ffmpeg", "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-an",
+                         "-vf", f"fps={info['rate']}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10",
+                         "-pix_fmt", "yuv420p", norm])
+                frames = count_frames(norm)
+                res_node = next((nid for nid, n in graph.items() if _title(n).startswith("@Resolution")), None)
+                target = int(graph[res_node]["inputs"].get("value", 480)) if res_node else 480
+                g, total = expand_chain(graph, frames, info["w"], info["h"], target)
+                g[video_up["node"]]["inputs"][video_up["input"]] = send_file(norm, os.path.basename(norm))
+            except ValueError as exc:
+                update(status="failed", text=str(exc))
+                return
+            except Exception as exc:
+                update(status="failed", text=f"Could not prepare the video ({exc}).")
+                return
+            entry = execute(g)
+            if entry is None:
+                return
+            vid = next((it for it in output_items(entry)
+                        if it["filename"].lower().endswith((".mp4", ".mov", ".webm", ".mkv"))), None)
+            data = fetch(vid) if vid else None
+            if not data:
+                update(status="failed", text="Finished, but the workflow saved no video.")
+                return
+            update(status="saving", text="Adding the original audio")
+            os.makedirs(folder, exist_ok=True)
+            name = os.path.basename(vid["filename"])
+            silent = f"{work}/silent{os.path.splitext(name)[1]}"
+            with open(silent, "wb") as fh:
+                fh.write(data)
+            try:
+                if not info["audio"]:
+                    raise RuntimeError("no audio")
+                _ffmpeg(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", src, "-map", "0:v:0", "-map", "1:a:0",
+                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+                         f"{work}/{name}"])
+                shutil.copyfile(f"{work}/{name}", f"{folder}/{name}")
+            except Exception:  # no sound in the source, or it could not be added: keep the picture
+                shutil.copyfile(silent, f"{folder}/{name}")
+            files.append(name)
+            meta = dict(meta, parts=total, frames=frames)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     else:
         entry = execute(graph)
         if entry is None:
@@ -2833,6 +2972,10 @@ def web():
                                       job_id, random.SystemRandom())
         if spec.get("segmented") and not any(u.get("kind") == "video" for u in uploads):
             return JSONResponse({"error": "Choose a video to upscale first."}, status_code=400)
+        if spec.get("chained"):
+            for kind, what in (("video", "a video"), ("image", "a picture of the new character")):
+                if not any(u.get("kind") == kind for u in uploads):
+                    return JSONResponse({"error": f"Choose {what} first."}, status_code=400)
         for u in uploads:
             if not os.path.isfile(f"/outputs/_inputs/{u['id']}"):
                 try:
