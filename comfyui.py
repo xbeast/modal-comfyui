@@ -125,16 +125,18 @@ def hf_download(
     filename: str,
     model_dir: str = "checkpoints",
     local_name: str | None = None,
+    revision: str | None = None,
 ):
     import os
     import subprocess
 
-    # Download model from Hugging Face
+    # Download model from Hugging Face ("revision" pins a commit; the newest one is used without it)
     from huggingface_hub import hf_hub_download
 
     model = hf_hub_download(
         repo_id=repo_id,
         filename=filename,
+        revision=revision,
         cache_dir="/cache",
         token=os.environ.get("HF_TOKEN"),
     )
@@ -269,7 +271,8 @@ def download_all():
     from models import models, models_ext
     
     for model in models:
-        hf_download(model["repo_id"], model["filename"], model["model_dir"], model.get("local_name"))
+        hf_download(model["repo_id"], model["filename"], model["model_dir"], model.get("local_name"),
+                    model.get("revision"))
 
     for model in models_ext:
         download_external_model(model["url"], model["filename"], model["model_dir"])

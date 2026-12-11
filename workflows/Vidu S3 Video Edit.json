@@ -1,0 +1,137 @@
+{
+  "1": {
+    "class_type": "T8ViduS3LoadModel",
+    "_meta": {
+      "title": "Load Vidu S3 Editing Mini"
+    },
+    "inputs": {
+      "model": "editing-mini",
+      "directory": "1 · Vidu-S3",
+      "placement": "auto",
+      "attention": "auto",
+      "text_device": "auto",
+      "precision": "quantized",
+      "devices": "single",
+      "gpu": 0
+    }
+  },
+  "2": {
+    "class_type": "LoadVideo",
+    "_meta": {
+      "title": "@Video"
+    },
+    "inputs": {
+      "file": ""
+    }
+  },
+  "3": {
+    "class_type": "easy positive",
+    "_meta": {
+      "title": "@Prompt"
+    },
+    "inputs": {
+      "positive": ""
+    }
+  },
+  "4": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "@Length [Whole video=0|3 seconds=3|5 seconds=5|8 seconds=8|10 seconds=10|15 seconds=15]"
+    },
+    "inputs": {
+      "value": 0.0
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Seed"
+    },
+    "inputs": {
+      "value": 0
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "@Keep Sound"
+    },
+    "inputs": {
+      "value": true
+    }
+  },
+  "7": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Reference Picture 1"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "8": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Reference Picture 2"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "9": {
+    "class_type": "T8ViduS3Editing",
+    "_meta": {
+      "title": "@Resolution [360p (fastest)=360p|480p=480p|540p=540p|720p=720p|1080p=1080p]"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "video": [
+        "2",
+        0
+      ],
+      "prompt": [
+        "3",
+        0
+      ],
+      "duration": [
+        "4",
+        0
+      ],
+      "resolution": "480p",
+      "seed": [
+        "5",
+        0
+      ],
+      "keep_audio": [
+        "6",
+        0
+      ],
+      "image1": [
+        "7",
+        0
+      ],
+      "image2": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save Video"
+    },
+    "inputs": {
+      "video": [
+        "9",
+        0
+      ],
+      "filename_prefix": "vidu_s3_edit",
+      "format": "mp4",
+      "format.codec": "h264"
+    }
+  }
+}

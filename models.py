@@ -243,3 +243,47 @@ models += [
     {"repo_id": "Comfy-Org/z_image_turbo", "filename": "split_files/vae/ae.safetensors", "model_dir": "vae"},
 ]
 models += [{"repo_id": "RazzzHF/Realism_Engine_Ideogram_4.6", "filename": "Realism_Engine_Ideogram_4_6_V1.safetensors", "model_dir": "loras"}]
+
+# =====================================================================
+# Vidu S3 Editing Mini (2026-12): edits a video from a prompt and up to two reference pictures.
+# Runs through the community node T8mars/Comfyui-Vidu-S3-T8 (see plugins.py), which wants the
+# upstream folder layout under models/Vidu-S3 and checks every file's size against its lock
+# file, hence the pinned revisions (they are the ones in the node's v0.3.1 models.lock.json).
+# About 45 GiB. Used by workflows/Vidu S3 Video Edit.json.
+# GATED repo: the Hugging Face account behind HF_TOKEN must accept the terms on
+# https://huggingface.co/google/t5gemma-9b-9b-prefixlm-it first, or the deploy fails here.
+# Licence: Vidu S3 Community Model License (not open source; read it before commercial use).
+# =====================================================================
+_vidu_s3 = {
+    ("GensPI/Vidu-S3", "7c4b7ba85b3d9fad8e88eb46010ab4bd595ecaf6"): {
+        "": ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "model_index.json"],
+        "editing-mini/backbone/quantized": [
+            "config.json", "export_manifest.json", "model.safetensors.index.json",
+            "model-00001-of-00003.safetensors", "model-00002-of-00003.safetensors",
+            "model-00003-of-00003.safetensors"],
+        "refiner/editing/quantized": [
+            "config.json", "export_manifest.json", "model.safetensors.index.json",
+            "model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"],
+        "lightvae": ["config.json", "decoder.safetensors"],
+    },
+    # text encoder: only the four encoder shards of T5Gemma are needed
+    ("google/t5gemma-9b-9b-prefixlm-it", "b72b180286acafe42287e8287684dd49e0a7b846"): {
+        "local/text_encoder": [
+            "config.json", "generation_config.json", "model.safetensors.index.json",
+            "special_tokens_map.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json",
+            "model-00001-of-00009.safetensors", "model-00002-of-00009.safetensors",
+            "model-00003-of-00009.safetensors", "model-00004-of-00009.safetensors"],
+    },
+    ("Wan-AI/Wan2.2-TI2V-5B", "921dbaf3f1674a56f47e83fb80a34bac8a8f203e"): {
+        "local/video_vae": ["Wan2.2_VAE.pth"],
+    },
+}
+models += [
+    {"repo_id": repo, "revision": rev,
+     # files of the Vidu repo keep their folder; the other repos hold theirs at the top level
+     "filename": f"{folder}/{name}" if folder and repo == "GensPI/Vidu-S3" else name,
+     "model_dir": f"Vidu-S3/{folder}" if folder else "Vidu-S3"}
+    for (repo, rev), folders in _vidu_s3.items()
+    for folder, names in folders.items()
+    for name in names
+]

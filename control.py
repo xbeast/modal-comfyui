@@ -1227,7 +1227,7 @@ def latent_presets(graph):
 
 
 SEED_KEYS = ("seed", "noise_seed")
-HEAVY_PREFIXES = ("MiniMaxH3",)  # workflows that need a 48 GB+ GPU
+HEAVY_PREFIXES = ("MiniMaxH3", "T8ViduS3")  # workflows that need a 48 GB+ GPU
 SIZE_STEP_PREFIXES = ("MiniMaxH3",)  # width/height must be multiples of 32
 INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
               "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a"),
@@ -1439,6 +1439,8 @@ def apply_values(graph, spec, values, size, job_id, rng):
 
 def friendly_stage(class_type: str, title: str) -> str:
     ct = class_type.lower()
+    if ct == "t8vidus3editing":
+        return "Editing the video"
     if "sampler" in ct or "ksampler" in ct:
         return "Sampling"
     if "vaedecode" in ct.replace(" ", "") or "decode" in ct:
