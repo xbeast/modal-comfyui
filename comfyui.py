@@ -492,6 +492,12 @@ image = image.run_commands(
     f"; rm -rf /tmp/temp_venv || true" # Cleanup ensures venv is not in the final layer, and making sure the image building doesn't failed here.
 ,volumes={"/cache": vol})
 
+# Nodes that encode through imageio-ffmpeg (Vidu S3 among them) get its bundled static ffmpeg,
+# which has no "drawtext" filter, so Vidu S3 fails while stamping its "AI-generated" mark.
+# Point them at Debian's full ffmpeg instead, with a font for drawtext to use. Kept down here,
+# after the model download, so changing it does not copy every model into the image again.
+image = image.apt_install("fontconfig", "fonts-dejavu-core").env({"IMAGEIO_FFMPEG_EXE": "/usr/bin/ffmpeg"})
+
 # copy custom nodes to base_dir
 #import shutil
 #print("Copying custom_nodes structure...")
