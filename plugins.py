@@ -23,6 +23,9 @@ comfy_plugins_ext = [
 
     # Krea 2
     # {"url": "https://github.com/capitan01R/ComfyUI-Krea2T-Enhancer.git"},
+    # Krea 2 Edit: instruction editing on Krea 2 (grounded encode + source patch nodes).
+    # Pinned to v2.0.0, the release the V2 edit LoRAs in models.py need.
+    {"url": "https://github.com/lbouaraba/comfyui-krea2edit.git", "branch": "v2.0.0"},
 
     # MOSS-Image
     {"url": "https://github.com/OpenMOSS/MOSS-Image.git", "commands": ["python comfyui/install.py --comfy-root /root/comfy/ComfyUI"]},

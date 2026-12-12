@@ -150,6 +150,13 @@ models += [
               "rainywindow", "retroanime", "softwatercolor", "sunsetblur", "vintagetarot")
 ]
 
+# --- Krea 2 Edit V2 (community edit LoRAs; need the comfyui-krea2edit nodes in plugins.py).
+# Free for personal / non-commercial use only; commercial use needs a license from the author.
+models += [
+    {"repo_id": "conradlocke/krea2-identity-edit", "filename": "krea2_general_edit_v2.safetensors", "model_dir": "loras"},
+    {"repo_id": "conradlocke/krea2-identity-edit", "filename": "krea2_identity_edit_v2.safetensors", "model_dir": "loras"},
+]
+
 # --- MiniMax H3: new LoRAs + official effect embeddings ---
 models += [
     {"repo_id": "lightx2v/Minimax-h3-Turbo", "filename": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "model_dir": "loras"},

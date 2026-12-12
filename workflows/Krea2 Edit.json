@@ -1,0 +1,350 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "@Model"
+    },
+    "inputs": {
+      "unet_name": "krea2_turbo_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Qwen3-VL 4B (needs the vision tower)"
+    },
+    "inputs": {
+      "clip_name": "qwen3vl_4b_bf16.safetensors",
+      "type": "krea2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    },
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "@Edit Mode [General edit=krea2_general_edit_v2.safetensors|Identity (restage a person)=krea2_identity_edit_v2.safetensors]"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "lora_name": "krea2_general_edit_v2.safetensors",
+      "strength_model": [
+        "5",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Edit LoRA strength"
+    },
+    "inputs": {
+      "value": 1.0
+    }
+  },
+  "6": {
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "@Loras"
+    },
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "4",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "@Prompt"
+    },
+    "inputs": {
+      "value": ""
+    }
+  },
+  "11": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "@Size [1 MP=1.0|1.5 MP=1.5|2 MP=2.0]"
+    },
+    "inputs": {
+      "value": 1.0
+    }
+  },
+  "12": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "@Fidelity"
+    },
+    "inputs": {
+      "value": 4.0
+    }
+  },
+  "13": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Steps"
+    },
+    "inputs": {
+      "value": 8
+    }
+  },
+  "14": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "@CFG"
+    },
+    "inputs": {
+      "value": 1.0
+    }
+  },
+  "15": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "@Seed"
+    },
+    "inputs": {
+      "value": 0
+    }
+  },
+  "20": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture1"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "21": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@PersonPicture2"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "22": {
+    "class_type": "ImageScaleToTotalPixels",
+    "_meta": {
+      "title": "Fit picture to output size (16 px grid)"
+    },
+    "inputs": {
+      "image": [
+        "20",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": [
+        "11",
+        0
+      ],
+      "resolution_steps": 16
+    }
+  },
+  "23": {
+    "class_type": "GetImageSize",
+    "_meta": {
+      "title": "Output size"
+    },
+    "inputs": {
+      "image": [
+        "22",
+        0
+      ]
+    }
+  },
+  "24": {
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "Output latent"
+    },
+    "inputs": {
+      "width": [
+        "23",
+        0
+      ],
+      "height": [
+        "23",
+        1
+      ],
+      "batch_size": 1
+    }
+  },
+  "30": {
+    "class_type": "Krea2EditGroundedEncode",
+    "_meta": {
+      "title": "Grounded instruction"
+    },
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "prompt": [
+        "10",
+        0
+      ],
+      "image": [
+        "22",
+        0
+      ],
+      "image_b": [
+        "21",
+        0
+      ],
+      "grounding_px": 768,
+      "system_prompt": ""
+    }
+  },
+  "31": {
+    "class_type": "Krea2EditGroundedEncode",
+    "_meta": {
+      "title": "Grounded negative (empty)"
+    },
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "prompt": "",
+      "image": [
+        "22",
+        0
+      ],
+      "image_b": [
+        "21",
+        0
+      ],
+      "grounding_px": 768,
+      "system_prompt": ""
+    }
+  },
+  "32": {
+    "class_type": "Krea2EditModelPatch",
+    "_meta": {
+      "title": "Krea2 Edit (source patch)"
+    },
+    "inputs": {
+      "model": [
+        "6",
+        0
+      ],
+      "source_latent": [
+        "24",
+        0
+      ],
+      "ref_boost": [
+        "12",
+        0
+      ],
+      "ref_boost_a": 1.0,
+      "fit_mode": "fit",
+      "vae": [
+        "3",
+        0
+      ],
+      "source_image": [
+        "22",
+        0
+      ],
+      "source_image_b": [
+        "21",
+        0
+      ],
+      "target_latent": [
+        "24",
+        0
+      ],
+      "ref_position": "aligned (trained)",
+      "ref_position_a": "aligned (trained)"
+    }
+  },
+  "40": {
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "Sampler"
+    },
+    "inputs": {
+      "model": [
+        "32",
+        0
+      ],
+      "positive": [
+        "30",
+        0
+      ],
+      "negative": [
+        "31",
+        0
+      ],
+      "latent_image": [
+        "24",
+        0
+      ],
+      "seed": [
+        "15",
+        0
+      ],
+      "steps": [
+        "13",
+        0
+      ],
+      "cfg": [
+        "14",
+        0
+      ],
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "41": {
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    },
+    "inputs": {
+      "samples": [
+        "40",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "42": {
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    },
+    "inputs": {
+      "filename_prefix": "krea2-edit",
+      "images": [
+        "41",
+        0
+      ]
+    }
+  }
+}
