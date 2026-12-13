@@ -132,14 +132,18 @@ def hf_download(
 
     # Download model from Hugging Face ("revision" pins a commit; the newest one is used without it)
     from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import RepositoryNotFoundError
 
-    model = hf_hub_download(
-        repo_id=repo_id,
-        filename=filename,
-        revision=revision,
-        cache_dir="/cache",
-        token=os.environ.get("HF_TOKEN"),
-    )
+    # Preserve the cached revision if the upstream repository disappears.
+    options = dict(repo_id=repo_id, filename=filename, revision=revision,
+                   cache_dir="/cache", token=os.environ.get("HF_TOKEN"))
+    try:
+        model = hf_hub_download(**options)
+    except RepositoryNotFoundError as exc:
+        if exc.response is None or exc.response.status_code != 404:
+            raise
+        model = hf_hub_download(**options, local_files_only=True)
+        print(f"Using cached {repo_id}/{filename} after upstream 404")
 
     target_dir = resolve_model_dir(model_dir)
     target_dir.mkdir(parents=True, exist_ok=True)

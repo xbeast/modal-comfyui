@@ -26,12 +26,15 @@ app = modal.App("comfy-control")
 # PANEL_BRANCH / PANEL_GPU_URL let a test copy (modal serve) read a branch and talk to a
 # test ComfyUI; they are baked into the image so the container sees the same values.
 BRANCH = os.getenv("PANEL_BRANCH", "main")
-_GPU_URL_DEFAULT = "https://sunil-dasm--modal-comfyui-comfygpu-ui.modal.run"
+WORKSPACE = os.getenv("PANEL_WORKSPACE") or "alienmafio"
+MODAL_DOMAIN = "us-east.modal.run" if WORKSPACE == "alienmafio" else "modal.run"
+_GPU_URL_DEFAULT = f"https://{WORKSPACE}--modal-comfyui-comfygpu-ui.{MODAL_DOMAIN}"
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg")
     .pip_install("fastapi[standard]", "httpx", "websockets")
-    .env({"PANEL_BRANCH": BRANCH, "PANEL_GPU_URL": os.getenv("PANEL_GPU_URL", _GPU_URL_DEFAULT)})
+    .env({"PANEL_BRANCH": BRANCH, "PANEL_WORKSPACE": WORKSPACE,
+          "PANEL_GPU_URL": os.getenv("PANEL_GPU_URL", _GPU_URL_DEFAULT)})
 )
 
 REPO = "xbeast/modal-comfyui"
@@ -39,8 +42,8 @@ GPUS = ["L4", "A10", "L40S", "A100-40GB", "A100-80GB", "RTX-PRO-6000", "H100", "
 DEFAULT_GPU = "L40S"
 GPU_VRAM = {"L4": 24, "A10": 24, "L40S": 48, "A100-40GB": 40, "A100-80GB": 80,
             "RTX-PRO-6000": 96, "H100": 80, "H200": 141, "B200": 180}
-CANVAS = "https://sunil-dasm--modal-comfyui-comfymix-ui.modal.run"
-DASHBOARD = "https://modal.com/apps/sunil-dasm/main/deployed/modal-comfyui"
+CANVAS = f"https://{WORKSPACE}--modal-comfyui-comfymix-ui.{MODAL_DOMAIN}"
+DASHBOARD = f"https://modal.com/apps/{WORKSPACE}/main/deployed/modal-comfyui"
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9 _.\-()+]+$")
 SAFE_FOLDER = re.compile(r"^[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)*$")

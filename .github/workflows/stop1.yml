@@ -11,6 +11,6 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Stop app
         env:
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          MODAL_TOKEN_ID: ${{ secrets.ALIENMAFIO_MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.ALIENMAFIO_MODAL_TOKEN_SECRET }}
         run: uv run modal app stop modal-comfyui --yes
