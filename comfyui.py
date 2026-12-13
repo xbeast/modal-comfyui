@@ -149,14 +149,18 @@ def hf_download(
     target_dir.mkdir(parents=True, exist_ok=True)
     local_filename = local_name or Path(filename).name
     target_path = target_dir / local_filename
+    # Both runtime classes mount this volume at /cache. Keep the snapshot
+    # path in the image so saving a build doesn't duplicate the weights.
+    if not Path(model).is_file():
+        raise FileNotFoundError(model)
     if target_path.exists() or target_path.is_symlink():
         target_path.unlink()
-    import shutil
-    shutil.copy2(model, target_path)
+    target_path.symlink_to(model)
 
     # MiniMax H3 RefMods must be placed in the exact directory
     # searched by the installed MiniMaxH3Mod node.
     if model_dir == "refmods":
+        import shutil
         minimax_mods_dir = Path(
             "/root/comfy/ComfyUI/custom_nodes/ComfyUI-MiniMaxH3Mod/mods"
         )
@@ -175,7 +179,7 @@ def hf_download(
             f"| size={minimax_target.stat().st_size if minimax_target.exists() else 0}"
         )
 
-    print(f"Downloaded {repo_id}/{filename} to {target_path}")
+    print(f"Linked {repo_id}/{filename} to {target_path}")
 
 
 def download_external_model(url: str, filename: str, model_dir: str):
