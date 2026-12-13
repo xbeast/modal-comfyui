@@ -92,6 +92,10 @@ def main():
     if target_plans.get("active") != active:
         raise RuntimeError("Destination selection changed during transfer.")
     target_plans["h3-xx-v1"] = [row for row, entry in zip(manifest, extras) if entry in entries]
+    words = plans.get("lora-triggers-v1") or {}
+    selected_paths = {(e["model_dir"] + "/" + (e.get("local_name") or Path(e["filename"]).name))[6:]
+                      for e in entries if e["model_dir"].split("/")[0] == "loras"}
+    target_plans["lora-triggers-v1"] = {k: v for k, v in words.items() if k in selected_paths}
     target_plans["active"] = [identity(e) for e in entries]
     print(f"Selection verified. The next ComfyUI deployment on {args.target} will use this list.")
 

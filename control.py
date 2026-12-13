@@ -221,6 +221,9 @@ textarea::placeholder { color: var(--tertiary); }
   padding: 10px 24px 10px 0; min-height: 44px; font-size: 16px; }
 .select-wrap.inline::after { right: 4px; }
 .lora-row { gap: 10px; }
+.lora-trigger { margin: 0; padding: 4px 16px 12px; font-size: 14px; overflow-wrap: anywhere;
+  white-space: pre-wrap; user-select: text; -webkit-user-select: text; max-height: 8em; overflow: auto; }
+.lora-trigger span { color: var(--secondary); }
 .lora-row .select-wrap select { text-align: left; text-align-last: left; }
 .row.lora-row input.strength { flex: none; width: 58px; border: 0; border-radius: 8px;
   background: var(--fill); padding: 6px 4px; text-align: center; font-size: 16px; }
@@ -526,21 +529,34 @@ function switchEl(checked) {
 function autosize(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 
 function loraRowEl(field, r, optionList, container) {
+  const group = el('div');
+  const current = spec.lora_aliases?.[r.lora] || r.lora;
   const row = el('div', 'row lora-row');
   const on = switchEl(r.on);
   on.setAttribute('aria-label', 'Use this LoRA');
   const opts = optionList.slice();
-  if (r.lora && !opts.includes(r.lora)) opts.unshift(r.lora);
-  const [wrap, sel] = selectEl(opts, r.lora);
+  if (current && !opts.includes(current)) opts.unshift(current);
+  const [wrap, sel] = selectEl(opts, current);
+  const hint = el('p', 'lora-trigger');
+  function showTrigger() {
+    const text = spec.lora_triggers?.[sel.value];
+    hint.hidden = text === undefined;
+    hint.replaceChildren();
+    if (text) hint.append(el('span', '', 'Trigger: '), document.createTextNode(text));
+    else hint.textContent = text === false ? 'No trigger needed' : 'No verified trigger listed';
+  }
+  sel.addEventListener('change', showTrigger);
+  showTrigger();
   const str = el('input', 'strength');
   str.type = 'number'; str.step = '0.05'; str.min = '-2'; str.max = '2';
   str.value = r.strength; str.setAttribute('aria-label', 'Strength');
   const del = el('button', 'icon-btn', '\u2212');
   del.type = 'button'; del.setAttribute('aria-label', 'Remove LoRA');
-  del.onclick = () => { row.remove(); };
+  del.onclick = () => { group.remove(); };
   row.append(on, wrap, str, del);
-  row._get = () => ({ on: on.checked, lora: sel.value, strength: parseFloat(str.value || '1') });
-  return row;
+  group.append(row, hint);
+  group._get = () => ({ on: on.checked, lora: sel.value, strength: parseFloat(str.value || '1') });
+  return group;
 }
 
 
@@ -2484,6 +2500,7 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 def web():
     from pathlib import Path
     from model_selection import catalog, select, identity, cached, workspace_loras
+    from model_selection import trigger_names, map_lora_inputs
     from models import models, models_ext
 
     picker = Path("/picker")
@@ -2492,6 +2509,9 @@ def web():
     migration_js = (picker / "migration.js").read_text(encoding="utf-8-sig")
     extras = workspace_loras(selection_store)
     entries = models + models_ext + extras
+    words = selection_store.get("lora-triggers-v1") or {}
+    aliases = trigger_names(words)
+    triggers = {aliases[name]: text for name, text in words.items()}
     import httpx
     import hashlib
     import hmac
@@ -2641,7 +2661,12 @@ def web():
         model_cache.reload()
         flows = {p.stem: json.loads(p.read_text(encoding="utf-8-sig"))
                  for p in sorted((picker / "workflows").glob("*.json"))}
-        return {**catalog(entries, flows), "saved": selection_store.get("next") or []}
+        result = catalog(entries, flows)
+        for row in result["models"]:
+            if row["folder"].split("/")[0] == "loras":
+                key = (row["folder"] + "/" + row["name"])[6:]
+                row["name"] = aliases.get(key, key).split("/")[-1]
+        return {**result, "saved": selection_store.get("next") or []}
 
     @api.post("/migration-models", dependencies=[Depends(auth)])
     def save_migration(body: dict):
@@ -2725,12 +2750,14 @@ def web():
                                                   for v in graph.values()):
             raise HTTPException(status_code=400,
                                 detail="This file is not in API format. Export it with Workflow > Export (API).")
-        return graph
+        return map_lora_inputs(graph, aliases)
 
     def current_lists():
         try:
             src, _ = get_file("models.py")
-            return model_lists(src, extras)
+            lists = model_lists(src, extras)
+            lists["loras"] = [aliases.get(n, n) for n in lists.get("loras", [])]
+            return lists
         except Exception:
             return {}
 
@@ -2856,7 +2883,8 @@ def web():
             if not venice_key():
                 spec["blocked"] = "No Venice API key yet. " + VENICE_KEY_HELP
             return spec
-        return build_spec(load_template(name), current_lists())
+        return {**build_spec(load_template(name), current_lists()),
+                "lora_aliases": aliases, "lora_triggers": triggers}
 
     @api.post("/generate", dependencies=[Depends(auth)])
     def generate(payload: dict = Body(...)):
@@ -2873,6 +2901,7 @@ def web():
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + pysecrets.token_hex(3)
         final, uploads = apply_values(graph, spec, payload.get("values") or {}, payload.get("size"),
                                       job_id, random.SystemRandom())
+        map_lora_inputs(final, aliases)
         if spec.get("segmented") and not any(u.get("kind") == "video" for u in uploads):
             return JSONResponse({"error": "Choose a video to upscale first."}, status_code=400)
         for u in uploads:

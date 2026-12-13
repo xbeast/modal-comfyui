@@ -6,6 +6,42 @@ from pathlib import Path, PurePosixPath
 PLAN_DICT = "comfy-model-migration"
 
 
+def trigger_names(words):
+    """Map stable LoRA paths to display links. Keep the original cache keys."""
+    import re
+    names = {}
+    for path, text in words.items():
+        p = PurePosixPath(path)
+        if p.is_absolute() or ".." in p.parts or str(p) != path or not p.suffix:
+            raise ValueError("Invalid LoRA path")
+        if text:
+            safe = re.sub(r'[\x00-\x1f<>:"/\\|?*]', " ", text)
+            tag = "trigger - " + " ".join(safe.split())
+        else:
+            tag = "no trigger needed" if text is False else "trigger unlisted"
+        budget = 245 - len(p.name.encode())
+        if budget < 12:
+            raise ValueError("LoRA filename too long to annotate")
+        if len(tag.encode()) > budget:
+            tag = tag.encode()[:budget-3].decode("utf8", "ignore").rstrip() + "..."
+        names[path] = str(p.with_name(f"{p.stem} [{tag}]{p.suffix}"))
+    if len(set(v.casefold() for v in names.values())) != len(names):
+        raise ValueError("LoRA trigger labels must be unique")
+    return names
+
+
+def map_lora_inputs(graph, names):
+    """Upgrade legacy names in saved templates, including disabled rows."""
+    for node in graph.values():
+        inputs = node.get("inputs", {})
+        for key, value in inputs.items():
+            if key == "lora_name" and isinstance(value, str):
+                inputs[key] = names.get(value, value)
+            elif key.startswith("lora_") and isinstance(value, dict) and isinstance(value.get("lora"), str):
+                value["lora"] = names.get(value["lora"], value["lora"])
+    return graph
+
+
 def workspace_loras(store):
     """Resolve workspace-only LoRAs without publishing filenames in Git."""
     import re

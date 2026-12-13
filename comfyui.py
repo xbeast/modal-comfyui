@@ -525,6 +525,28 @@ def deployment_loras():
     return workspace_loras(modal.Dict.from_name("comfy-model-migration", create_if_missing=True))
 
 
+def deployment_labels():
+    if not modal.is_local():
+        return {}
+    from model_selection import trigger_names
+    store = modal.Dict.from_name("comfy-model-migration", create_if_missing=True)
+    return trigger_names(store.get("lora-triggers-v1") or {})
+
+
+def label_loras(names):
+    root = resolve_model_dir("loras")
+    count = 0
+    for old, new in names.items():
+        src, dest = root / old, root / new
+        if not src.is_symlink():
+            continue
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError(dest)
+        src.rename(dest)
+        count += 1
+    print(f"Annotated {count} LoRA links")
+
+
 # download models
 image = (
     image.env(
@@ -533,6 +555,7 @@ image = (
     )
     .add_local_python_source("models", "model_selection", copy=True)
     .run_function(download_all, args=(deployment_loras(),), volumes={"/cache": vol}, secrets=get_secrets())
+    .run_function(label_loras, args=(deployment_labels(),), volumes={"/cache": vol})
 )
 
 # Disable ultralytics' Anonymized Google Analytics
