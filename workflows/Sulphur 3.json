@@ -9,12 +9,28 @@
       "title": "@Model"
     }
   },
+  "20": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "1",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "@Loras"
+    }
+  },
   "2": {
     "inputs": {
       "shift_video": 12,
       "shift_audio": 3,
       "model": [
-        "1",
+        "20",
         0
       ]
     },
