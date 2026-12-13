@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tomllib
 
-from model_selection import PLAN_DICT, identity, migrated_path, select
+from model_selection import PLAN_DICT, identity, migrated_path, select, workspace_loras
 
 
 def verify(entries, sizes, files):
@@ -31,7 +31,9 @@ def main():
     from models import models, models_ext
 
     plans = modal.Dict.from_name(PLAN_DICT)
-    entries = select(models + models_ext, plans.get("next"))
+    manifest = plans.get("h3-xx-v1") or []
+    extras = workspace_loras({"h3-xx-v1": manifest})
+    entries = select(models + models_ext + extras, plans.get("next"))
     print(f"{args.source} -> {args.target}, {len(entries)} files")
     for entry in entries:
         print(entry["model_dir"], entry["filename"])
@@ -89,6 +91,7 @@ def main():
     verify(entries, sizes, files)
     if target_plans.get("active") != active:
         raise RuntimeError("Destination selection changed during transfer.")
+    target_plans["h3-xx-v1"] = [row for row, entry in zip(manifest, extras) if entry in entries]
     target_plans["active"] = [identity(e) for e in entries]
     print(f"Selection verified. The next ComfyUI deployment on {args.target} will use this list.")
 

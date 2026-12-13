@@ -1184,7 +1184,7 @@ SAFE_FILE = re.compile(r"^[A-Za-z0-9 _.\-()+]+$")
 SAFE_INPUT = re.compile(r"^[a-f0-9]{16}\.(png|jpg|jpeg|webp|wav|mp3|flac|ogg|m4a|mp4|mov|webm|mkv|m4v)$")
 
 
-def model_lists(models_src: str) -> dict:
+def model_lists(models_src: str, extra_loras=()) -> dict:
     """Names ComfyUI shows per folder, derived from models.py."""
     ns: dict = {}
     try:
@@ -1195,6 +1195,7 @@ def model_lists(models_src: str) -> dict:
     if not entries:  # fallback: regex scan
         for m in re.finditer(r'"filename":\s*"([^"]+)"[^}]*?"model_dir":\s*"([^"]+)"', models_src):
             entries.append({"filename": m.group(1), "model_dir": m.group(2)})
+    entries.extend(extra_loras)
     out: dict = {}
     for e in entries:
         if not isinstance(e, dict) or "filename" not in e or "model_dir" not in e:
@@ -2482,14 +2483,15 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 @modal.asgi_app()
 def web():
     from pathlib import Path
-    from model_selection import catalog, select, identity, cached
+    from model_selection import catalog, select, identity, cached, workspace_loras
     from models import models, models_ext
 
     picker = Path("/picker")
     migration_html = (picker / "migration.html").read_text()
     migration_css = (picker / "migration.css").read_text()
     migration_js = (picker / "migration.js").read_text(encoding="utf-8-sig")
-    entries = models + models_ext
+    extras = workspace_loras(selection_store)
+    entries = models + models_ext + extras
     import httpx
     import hashlib
     import hmac
@@ -2728,7 +2730,7 @@ def web():
     def current_lists():
         try:
             src, _ = get_file("models.py")
-            return model_lists(src)
+            return model_lists(src, extras)
         except Exception:
             return {}
 

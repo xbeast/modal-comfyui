@@ -6,6 +6,30 @@ from pathlib import Path, PurePosixPath
 PLAN_DICT = "comfy-model-migration"
 
 
+def workspace_loras(store):
+    """Resolve workspace-only LoRAs without publishing filenames in Git."""
+    import re
+    entries = []
+    names = set()
+    for item in store.get("h3-xx-v1") or []:
+        path = item["filename"]
+        revision = item["revision"]
+        if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(
+                r"(?:[0-9]+/[0-9]+|lora)/[^/\\]+\.safetensors", path):
+            raise ValueError("Invalid workspace LoRA path")
+        folder = "loras"
+        if item["collision"]:
+            folder += "/" + path.split("/")[-2]
+        name = "XX" + PurePosixPath(path).name
+        key = (folder, name.casefold())
+        if key in names:
+            raise ValueError("Duplicate workspace LoRA name")
+        names.add(key)
+        entries.append(dict(repo_id="Sentinel7/h3", filename=path, revision=revision,
+                            model_dir=folder, local_name=name))
+    return entries
+
+
 def identity(entry):
     return hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()[:24]
 

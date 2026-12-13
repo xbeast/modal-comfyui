@@ -275,14 +275,14 @@ def prepare_directories():
     #subprocess.run(['rsync', '-a', '/root/comfy/ComfyUI/', '/cache/ComfyUI/'], volumes={"/cache": vol})
 
 
-def download_all():
+def download_all(extra_loras=()):
     import json
     from models import models, models_ext
-    from model_selection import local_name, migrated_path, select
+    from model_selection import cached, local_name, migrated_path, select
 
     selection = json.loads(os.environ.get("COMFY_MIGRATED_MODELS", "null"))
     if selection is not None:
-        for entry in select(models + models_ext, selection):
+        for entry in select(models + models_ext + list(extra_loras), selection):
             src = Path("/cache") / migrated_path(entry)
             if not src.is_file():
                 raise FileNotFoundError(src)
@@ -303,6 +303,16 @@ def download_all():
 
     for model in models_ext:
         download_external_model(model["url"], model["filename"], model["model_dir"])
+
+    for entry in extra_loras:
+        src = cached(entry)
+        folder = resolve_model_dir(entry["model_dir"])
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / local_name(entry)
+        if dest.is_symlink() and dest.resolve() == src.resolve():
+            continue
+        dest.symlink_to(src)
+    print(f"Linked {len(extra_loras)} workspace LoRAs")
 
     # copy models to base_dir (skip existing files)
     import shutil
@@ -508,6 +518,13 @@ def deployment_models():
     return json.dumps(plans.get("active"))
 
 
+def deployment_loras():
+    if not modal.is_local():
+        return []
+    from model_selection import workspace_loras
+    return workspace_loras(modal.Dict.from_name("comfy-model-migration", create_if_missing=True))
+
+
 # download models
 image = (
     image.env(
@@ -515,7 +532,7 @@ image = (
          "COMFY_MIGRATED_MODELS": deployment_models()}
     )
     .add_local_python_source("models", "model_selection", copy=True)
-    .run_function(download_all, volumes={"/cache": vol}, secrets=get_secrets())
+    .run_function(download_all, args=(deployment_loras(),), volumes={"/cache": vol}, secrets=get_secrets())
 )
 
 # Disable ultralytics' Anonymized Google Analytics

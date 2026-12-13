@@ -4,11 +4,27 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from migrate_models import verify
-from model_selection import cached, catalog, identity, local_name, migrated_path, select
+from model_selection import cached, catalog, identity, local_name, migrated_path, select, workspace_loras
 from models import models, models_ext
 
 
 class ModelSelectionTests(unittest.TestCase):
+    def test_workspace_loras(self):
+        def item(path, collision=False):
+            return dict(filename=path, collision=collision, revision="f" * 40)
+
+        self.assertEqual(workspace_loras({}), [])
+        rows = [item("lora/A b.safetensors"), item("1/2/V1.safetensors", True),
+                item("3/4/V1.safetensors", True)]
+        entries = workspace_loras({"h3-xx-v1": rows})
+        self.assertEqual([e["model_dir"] + "/" + local_name(e) for e in entries],
+                         ["loras/XXA b.safetensors", "loras/2/XXV1.safetensors",
+                          "loras/4/XXV1.safetensors"])
+        with self.assertRaises(ValueError):
+            workspace_loras({"h3-xx-v1": [item("../bad.safetensors")]})
+        with self.assertRaises(ValueError):
+            workspace_loras({"h3-xx-v1": rows + rows})
+
     def test_workflows_and_shared_models(self):
         flows = {p.stem: json.loads(p.read_text(encoding="utf-8-sig"))
                  for p in Path("workflows").glob("*.json")}
