@@ -1162,6 +1162,15 @@ GPU_URL = os.getenv("PANEL_GPU_URL", _GPU_URL_DEFAULT)
 WORKFLOW_DIR = "workflows"
 jobs = modal.Dict.from_name("comfy-control-jobs", create_if_missing=True)
 outputs_vol = modal.Volume.from_name("comfy-control-outputs", create_if_missing=True)
+selection_store = modal.Dict.from_name("comfy-model-migration", create_if_missing=True)
+model_cache = modal.Volume.from_name("hf-hub-cache")
+panel_image = (
+    image.add_local_python_source("model_selection", "models")
+    .add_local_dir("workflows", "/picker/workflows")
+    .add_local_file("migration.html", "/picker/migration.html")
+    .add_local_file("migration.css", "/picker/migration.css")
+    .add_local_file("migration.js", "/picker/migration.js")
+)
 
 NAME_INPUT_FOLDERS = {
     "unet_name": "diffusion_models", "ckpt_name": "checkpoints", "lora_name": "loras",
@@ -2464,14 +2473,23 @@ def run_job(job_id: str, graph: dict, meta: dict, uploads: list | None = None):
 
 
 @app.function(
-    image=image,
+    image=panel_image,
     secrets=[modal.Secret.from_name("comfy-control-secret"), VENICE_SECRET],
-    volumes={"/outputs": outputs_vol},
+    volumes={"/outputs": outputs_vol, "/cache": model_cache.read_only()},
     scaledown_window=120,
 )
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app()
 def web():
+    from pathlib import Path
+    from model_selection import catalog, select, identity, cached
+    from models import models, models_ext
+
+    picker = Path("/picker")
+    migration_html = (picker / "migration.html").read_text()
+    migration_css = (picker / "migration.css").read_text()
+    migration_js = (picker / "migration.js").read_text(encoding="utf-8-sig")
+    entries = models + models_ext
     import httpx
     import hashlib
     import hmac
@@ -2615,6 +2633,27 @@ def web():
             from fastapi.responses import JSONResponse as _J
             return _J({"error": f"GitHub error {code}: {hint}"}, status_code=502)
         return back(f"GitHub error {code}: {hint}")
+
+    @api.get("/migration-models", dependencies=[Depends(auth)])
+    def migration_models():
+        model_cache.reload()
+        flows = {p.stem: json.loads(p.read_text(encoding="utf-8-sig"))
+                 for p in sorted((picker / "workflows").glob("*.json"))}
+        return {**catalog(entries, flows), "saved": selection_store.get("next") or []}
+
+    @api.post("/migration-models", dependencies=[Depends(auth)])
+    def save_migration(body: dict):
+        if body.get("ids") == []:
+            selection_store["next"] = []
+            return {"count": 0}
+        try:
+            selected = select(entries, body.get("ids"))
+            for entry in selected:
+                cached(entry)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(400, f"Review the selected models. {exc}") from exc
+        selection_store["next"] = [identity(e) for e in selected]
+        return {"count": len(selected)}
 
     # ---------- state ----------
     def workflow_file(run) -> str:
@@ -2997,7 +3036,7 @@ def web():
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/icon-192.png">
-<title>ComfyUI</title><style>{CSS}</style></head>
+<title>ComfyUI</title><style>{CSS}{migration_css}</style></head>
 <body>
 <header class="topbar"><div class="topbar-inner">
   <span class="topbar-title">ComfyUI</span>
@@ -3060,6 +3099,8 @@ def web():
   <button id="notify-btn" type="button" class="btn plain" hidden>Turn on notifications</button>
 </section>
 
+<h2 class="group-title">Model migration</h2>
+{migration_html}
 <h2 class="group-title">Add LoRA or model</h2>
 <form class="card group" method="post" action="/lora">
   <label class="row"><span class="row-label">Link</span>
@@ -3117,6 +3158,7 @@ def web():
 <script>const CANVAS = {json.dumps(CANVAS)}; let pending = {pending_js}; const START_TAB = {json.dumps("control" if msg else "create")};</script>
 <script>{PAGE_JS}</script>
 <script>{CREATE_JS}</script>
+<script>{migration_js}</script>
 </body></html>"""
 
     # ---------- actions ----------

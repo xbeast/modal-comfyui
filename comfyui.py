@@ -276,7 +276,26 @@ def prepare_directories():
 
 
 def download_all():
+    import json
     from models import models, models_ext
+    from model_selection import local_name, migrated_path, select
+
+    selection = json.loads(os.environ.get("COMFY_MIGRATED_MODELS", "null"))
+    if selection is not None:
+        for entry in select(models + models_ext, selection):
+            src = Path("/cache") / migrated_path(entry)
+            if not src.is_file():
+                raise FileNotFoundError(src)
+            folders = [resolve_model_dir(entry["model_dir"])]
+            if entry["model_dir"] == "refmods":
+                folders.append(COMFYUI_ROOT / "custom_nodes/ComfyUI-MiniMaxH3Mod/mods")
+            for folder in folders:
+                folder.mkdir(parents=True, exist_ok=True)
+                dest = folder / local_name(entry)
+                dest.unlink(missing_ok=True)
+                dest.symlink_to(src)
+        print(f"Linked {len(selection)} migrated models")
+        return
     
     for model in models:
         hf_download(model["repo_id"], model["filename"], model["model_dir"], model.get("local_name"),
@@ -479,12 +498,23 @@ image = (
     .uv_pip_install(["torch~=2.10.0", "torchvision~=0.25.0", "torchaudio~=2.10.0"], extra_options="--extra-index-url https://download.pytorch.org/whl/cu130") # Fix torch version after changed by FA4 / ultralytics
 )
 
+# The active list belongs to the destination. Editing a draft on the source
+# must never change a normal deployment there.
+def deployment_models():
+    import json
+    if not modal.is_local():
+        return os.environ.get("COMFY_MIGRATED_MODELS", "null")
+    plans = modal.Dict.from_name("comfy-model-migration", create_if_missing=True)
+    return json.dumps(plans.get("active"))
+
+
 # download models
 image = (
     image.env(
-        {"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_XET_HIGH_PERFORMANCE": "1"}
+        {"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_XET_HIGH_PERFORMANCE": "1",
+         "COMFY_MIGRATED_MODELS": deployment_models()}
     )
-    .add_local_python_source("models", copy=True)
+    .add_local_python_source("models", "model_selection", copy=True)
     .run_function(download_all, volumes={"/cache": vol}, secrets=get_secrets())
 )
 
@@ -1532,7 +1562,10 @@ class ComfyGPU:
             refmod_name = "minimaxh3_aishwaryalekshmi_v1_refmod.safetensors"
             refmod_target = minimax_mods_dir / refmod_name
 
-            refmod_matches = list(Path("/cache").rglob(refmod_name))
+            # Selected installs link only the requested RefMods at build time.
+            # A previous selection may still have other files on the volume.
+            selected = os.getenv("COMFY_MIGRATED_MODELS", "null") != "null"
+            refmod_matches = [] if selected else list(Path("/cache").rglob(refmod_name))
 
             if refmod_matches:
                 import shutil
@@ -1543,7 +1576,7 @@ class ComfyGPU:
                     f"exists={refmod_target.exists()} | "
                     f"size={refmod_target.stat().st_size}"
                 )
-            else:
+            elif not selected:
                 print(
                     f"MINIMAX REFMOD NOT FOUND IN /cache: {refmod_name}"
                 )

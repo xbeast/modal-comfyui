@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [control.py]
+    paths: [control.py, model_selection.py, migration.html, migration.js, migration.css, models.py, 'workflows/*.json']
 
 jobs:
   deploy:

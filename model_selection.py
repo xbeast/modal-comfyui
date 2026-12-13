@@ -1,0 +1,73 @@
+"""Stable identities and cache paths shared by the picker and migration worker."""
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+
+PLAN_DICT = "comfy-model-migration"
+
+
+def identity(entry):
+    return hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()[:24]
+
+
+def local_name(entry):
+    return entry.get("local_name") or PurePosixPath(entry["filename"]).name
+
+
+def migrated_path(entry):
+    name = local_name(entry)
+    if not name or name in (".", "..") or "/" in name or chr(92) in name:
+        raise ValueError("Invalid model name")
+    return f"selected-models/{identity(entry)}/{name}"
+
+
+def select(entries, ids):
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError("Select at least one model.")
+    index = {identity(e): e for e in entries}
+    if set(ids) - index.keys():
+        raise ValueError("Some model entries changed. Reload and review the selection.")
+    return [e for k, e in index.items() if k in ids]
+
+
+def cached(entry, root="/cache"):
+    root = Path(root)
+    migrated = root / migrated_path(entry)
+    if migrated.is_file():
+        path = migrated
+    elif "repo_id" not in entry:
+        path = root / entry["filename"]
+    else:
+        repo = root / ("models--" + entry["repo_id"].replace("/", "--"))
+        rev = entry.get("revision") or "main"
+        ref = repo / "refs" / rev
+        if ref.is_file():
+            rev = ref.read_text().strip()
+        path = repo / "snapshots" / rev / entry["filename"]
+    if not path.is_file() or root.resolve() not in path.resolve().parents:
+        raise FileNotFoundError(local_name(entry))
+    return path
+
+
+def catalog(entries, workflows, root="/cache"):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def describe(e):
+        try:
+            size = cached(e, root).stat().st_size
+        except OSError:
+            size = None
+        return dict(id=identity(e), name=local_name(e), folder=e["model_dir"],
+                    source=e.get("repo_id", "Civitai"), size=size)
+
+    with ThreadPoolExecutor(12) as pool:
+        rows = list(pool.map(describe, entries))
+    presets = {}
+    for title, graph in workflows.items():
+        values = {s.replace(chr(92), "/") for node in graph.values()
+                  for s in node.get("inputs", {}).values() if isinstance(s, str)}
+        keys = [r["id"] for r in rows if r["name"] in values or
+                r["folder"] + "/" + r["name"] in values]
+        if keys:
+            presets[title] = keys
+    return {"models": rows, "workflows": presets}

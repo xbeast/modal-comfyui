@@ -10,6 +10,35 @@ Good for testing wan2.2 or other video generation models.
 - Python installed
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) installed
 
+## Choose models for a new workspace
+
+Open **Control → Model migration → Choose models for a new account**.
+Add one or more workflows, or search by filename, repository or folder.
+Workflow presets include literal model filenames in saved API graphs. Select optional
+LoRAs, RefMods and dynamically chosen files separately. Shared entries count once.
+**Selected only** shows the final list. **Save migration selection** saves one draft
+in the source workspace. It does not deploy, transfer files or edit `models.py`.
+
+After authorizing the new workspace as a separate local Modal profile, preview
+the saved list and then apply it from the repository root. Replace `NEW_PROFILE`
+with the destination profile. Only use workspaces you control. A temporary
+worker in the source workspace uses the destination profile as a runtime
+secret to upload the files directly.
+
+```powershell
+uv run --frozen python migrate_models.py --source alienmafio --target NEW_PROFILE
+uv run --frozen python migrate_models.py --source alienmafio --target NEW_PROFILE --apply
+```
+
+The transfer skips matching file sizes and activates the list after all sizes
+match. Run the same command again to resume an interrupted copy. Deploy ComfyUI
+using the destination profile to load the selection. Reapplying a different
+list changes which models are linked on the next deployment. It leaves previous
+files on disk. Empty or stale selections stop the transfer.
+
+This tool handles models only. Account authorization, app secrets, panel routing,
+GitHub integration, gallery and job history are separate from model selection.
+
 ## Installation
 
 1. Clone this repository:

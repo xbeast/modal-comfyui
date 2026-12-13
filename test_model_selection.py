@@ -1,0 +1,54 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from migrate_models import verify
+from model_selection import cached, catalog, identity, local_name, migrated_path, select
+from models import models, models_ext
+
+
+class ModelSelectionTests(unittest.TestCase):
+    def test_workflows_and_shared_models(self):
+        flows = {p.stem: json.loads(p.read_text(encoding="utf-8-sig"))
+                 for p in Path("workflows").glob("*.json")}
+        entries = models + models_ext
+        with TemporaryDirectory() as root:
+            result = catalog(entries, flows, root)
+        self.assertEqual(len(entries), len({m["id"] for m in result["models"]}))
+        self.assertEqual(set(flows), set(result["workflows"]))
+        ids = result["workflows"]["Sulphur 3"] + result["workflows"]["Sulphur 3 I2V"]
+        self.assertEqual({local_name(m) for m in select(entries, ids)}, {
+            "sulphur3_bf16.safetensors", "qwen3vl_32b_minimax_h3_bf16.safetensors",
+            "minimax_h3_audio_vae_fp32.safetensors", "minimax_h3_video_vae_fp16.safetensors"})
+
+    def test_cache_layouts(self):
+        e = {"repo_id": "a/b", "filename": "vae/x.bin", "model_dir": "vae"}
+        with TemporaryDirectory() as root:
+            repo = Path(root) / "models--a--b"
+            (repo / "refs").mkdir(parents=True)
+            (repo / "refs/main").write_text("abc")
+            src = repo / "snapshots/abc/vae/x.bin"
+            src.parent.mkdir(parents=True)
+            src.write_bytes(b"abc")
+            self.assertEqual(cached(e, root), src)
+            ext = {"filename": "x.bin", "model_dir": "vae", "url": "example"}
+            external = Path(root) / "x.bin"
+            external.write_bytes(b"123")
+            self.assertEqual(cached(ext, root), external)
+            selected = Path(root) / migrated_path(e)
+            selected.parent.mkdir(parents=True)
+            selected.write_bytes(b"xyz")
+            self.assertEqual(cached(e, root), selected)
+
+    def test_incomplete_and_stale(self):
+        for selection in ([], None, ["obsolete"], [identity(models[0]), "stale"]):
+            with self.assertRaises(ValueError):
+                select(models, selection)
+        with self.assertRaises(RuntimeError):
+            verify([models[0]], [42], {migrated_path(models[0]): 41})
+        verify([models[0]], [42], {migrated_path(models[0]): 42})
+
+
+if __name__ == "__main__":
+    unittest.main()
