@@ -55,13 +55,13 @@ models_ext = [
 # --- MiniMax H3 (native stack) ---
 models += [
     # 2026-11 upgrade: official ref2va + top community finetune (replaces FastVideo FastH3 8-step v2)
-    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
+    # bf16 (2026-12): "pruned" only drops the 13B AdaLN branch weights, which are precomputable,
+    # so pruned_bf16 (40 GB) is full quality; the unpruned 66 GB file adds nothing for inference.
+    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "diffusion_models/minimax_h3_ref2va_pruned_bf16.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "WarmBloodAban/Minimax-h3_Singularity", "filename": "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "model_dir": "text_encoders"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors", "model_dir": "text_encoders"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_video_vae_fp16.safetensors", "model_dir": "vae"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_audio_vae_fp32.safetensors", "model_dir": "vae"},
-    {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_video_vae_int8_convrot.safetensors", "model_dir": "vae"},
     {"repo_id": "Kijai/MiniMax-H3-TAE", "filename": "vae_approx/taeh3.safetensors", "model_dir": "vae_approx"},
     {"repo_id": "fal/MiniMax-H3-Realism-People-LoRA", "filename": "h3-realism-people-t2v-i2v-r2v.safetensors", "model_dir": "loras"},
     {"repo_id": "prithivMLmods/MiniMax-H3-Facial-Realism-CloseUp", "filename": "minimax-h3-facial-realism-closeup-cp2000.safetensors", "model_dir": "loras"},
@@ -130,12 +130,16 @@ models += [{"repo_id": "f23gg/Krea-2-NSFW-V5", "filename": "Verite_realism.safet
 # 2026-11 model-family upgrade (Krea 2 / MiniMax H3 / MOSS-Image)
 # =====================================================================
 
-# --- MOSS-Image: official Comfy-Org native stack (replaces nif0/MOSS-Image-SFT-ComfyUI) ---
+# --- MOSS-Image: official Comfy-Org native stack, full bf16 (2026-12; replaces the int8_convrot files) ---
 # Needs ComfyUI with native MOSS support (>= 0.43.0; comfyui.py pins 0.48.0).
+# Banding fixes (MATLOWAI): exact weight-difference LoRAs that put SFT layers back to Base weights and
+# remove SFT's vertical stripes. L37-41 at 1.0 = "Quality" preset (on in workflows/MOSS Image.json);
+# add L32-36_extra at 1.0 too for wide images / smooth skies ("Quality+").
 models += [
-    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "MATLOWAI/MOSS-Image-SFT-DeBand-int8", "filename": "moss_image_sft_deband_int8_convrot.safetensors", "model_dir": "diffusion_models"},
-    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "text_encoders/qwen3.5_9b_int8_convrot.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "diffusion_models/moss_image_sft_bf16.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "Comfy-Org/MOSS-Image", "filename": "text_encoders/qwen3.5_9b_bf16.safetensors", "model_dir": "text_encoders"},
+    {"repo_id": "MATLOWAI/MOSS-Image-SFT-DeBand", "filename": "moss_image_sft_banding_fix_L37-41_bf16.safetensors", "model_dir": "loras"},
+    {"repo_id": "MATLOWAI/MOSS-Image-SFT-DeBand", "filename": "moss_image_sft_banding_fix_L32-36_extra_bf16.safetensors", "model_dir": "loras"},
     {"repo_id": "Comfy-Org/MOSS-Image", "filename": "vae/flux2-vae.safetensors", "model_dir": "vae"},
 ]
 
@@ -179,16 +183,6 @@ models += [
     {"repo_id": "thedeoxen/MOSS-Image-pose-control-lora", "filename": "moss_image_sft_pose_control_lora.safetensors", "model_dir": "loras"},
 ]
 
-# --- Sulphur-3 (SulphurAI/Sulphur-3): uncensored MiniMax H3 finetune, fl2va (T2V / first-frame I2V) ---
-# Full bf16 (40 GB); used by workflows/Sulphur 3*.json. s3_raw_lora = Sulphur without its RL lora,
-# meant for the official fl2va base (redundant on top of sulphur3_bf16).
-models += [
-    {"repo_id": "SulphurAI/Sulphur-3", "filename": "s3.safetensors", "model_dir": "diffusion_models",
-     "local_name": "sulphur3_bf16.safetensors"},
-    {"repo_id": "SulphurAI/Sulphur-3", "filename": "s3_raw_lora.safetensors", "model_dir": "loras",
-     "local_name": "sulphur3_raw_lora.safetensors"},
-]
-
 # =====================================================================
 # MiniMax H3 Image (2026-11): 33B text-to-image + multi-reference edit, 6-step distilled, no CFG.
 # Native in ComfyUI >= 0.45 (MiniMaxH3ImageConditioning). Used by workflows/MiniMax H3 Image*.json
@@ -198,7 +192,7 @@ models += [
     {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "vae/minimax_h3_image_vae_fp16.safetensors", "model_dir": "vae"},
     # Text encoder: same Qwen3-VL 32B as H3 video. int8 is the template default and runs natively on L40S;
-    # the nvfp4 file already in this list (Comfy-Org/MiniMax-H3, identical bytes) is the smaller Blackwell option.
+    # the bf16 one from Comfy-Org/MiniMax-H3 (used by the H3 video workflow) is also listed.
     {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "model_dir": "text_encoders"},
     # Prompt enhancers for the "Enhance Prompt" switch (9B = template default, 27B = official H3-Image-PE, best quality)
     {"repo_id": "Comfy-Org/MiniMax-H3-Image", "filename": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "model_dir": "text_encoders"},

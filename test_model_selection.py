@@ -50,10 +50,9 @@ class ModelSelectionTests(unittest.TestCase):
             result = catalog(entries, flows, root)
         self.assertEqual(len(entries), len({m["id"] for m in result["models"]}))
         self.assertEqual(set(flows), set(result["workflows"]))
-        ids = result["workflows"]["Sulphur 3"] + result["workflows"]["Sulphur 3 I2V"]
+        ids = result["workflows"]["MOSS Image"]
         self.assertEqual({local_name(m) for m in select(entries, ids)}, {
-            "sulphur3_bf16.safetensors", "qwen3vl_32b_minimax_h3_bf16.safetensors",
-            "minimax_h3_audio_vae_fp32.safetensors", "minimax_h3_video_vae_fp16.safetensors"})
+            "moss_image_sft_bf16.safetensors", "qwen3.5_9b_bf16.safetensors", "flux2-vae.safetensors"})
 
     def test_cache_layouts(self):
         e = {"repo_id": "a/b", "filename": "vae/x.bin", "model_dir": "vae"}

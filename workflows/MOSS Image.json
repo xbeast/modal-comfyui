@@ -1,7 +1,7 @@
 {
   "1": {
     "inputs": {
-      "unet_name": "moss_image_sft_int8_convrot.safetensors",
+      "unet_name": "moss_image_sft_bf16.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -11,7 +11,7 @@
   },
   "2": {
     "inputs": {
-      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "clip_name": "qwen3.5_9b_bf16.safetensors",
       "type": "moss_image",
       "device": "default"
     },
@@ -226,7 +226,12 @@
       "model": [
         "1",
         0
-      ]
+      ],
+      "lora_1": {
+        "on": true,
+        "lora": "moss_image_sft_banding_fix_L37-41_bf16.safetensors",
+        "strength": 1.0
+      }
     },
     "class_type": "Power Lora Loader (rgthree)",
     "_meta": {
