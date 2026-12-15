@@ -59,6 +59,9 @@ models += [
     # so pruned_bf16 (40 GB) is full quality; the unpruned 66 GB file adds nothing for inference.
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "diffusion_models/minimax_h3_ref2va_pruned_bf16.safetensors", "model_dir": "diffusion_models"},
     {"repo_id": "WarmBloodAban/Minimax-h3_Singularity", "filename": "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors", "model_dir": "diffusion_models"},
+    {"repo_id": "OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion", "filename": "Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_int8_convrot.safetensors", "revision": "fed198c7d052ee63f531205a93da9c5d6819466e", "model_dir": "diffusion_models"},
+    {"repo_id": "smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models", "filename": "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors", "revision": "a36feb17fbd1f20ff4bdd509ccd07e2b7b585a38", "model_dir": "diffusion_models"},
+    {"repo_id": "OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM", "filename": "PRISM_DMAD_PDMD_int8.safetensors", "revision": "f35f94f7a09d48f637649f665a4d468784187468", "model_dir": "diffusion_models"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors", "model_dir": "text_encoders"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_video_vae_fp16.safetensors", "model_dir": "vae"},
     {"repo_id": "Comfy-Org/MiniMax-H3", "filename": "vae/minimax_h3_audio_vae_fp32.safetensors", "model_dir": "vae"},
