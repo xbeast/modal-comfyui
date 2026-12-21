@@ -38,6 +38,9 @@ comfy_plugins_ext = [
     {"url": "https://github.com/obvpm/comfyui-obvpm.git"},
     {"url": "https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes.git"},
     {"url": "https://github.com/DemonGatanjieu/Anomalous_Model_Browser.git"},
+    # LBH latent upscaler (MinimaxH3LatentUpscaler3D), used by "MiniMax H3 Ref2Video 2-Pass".
+    # Weights go in models/latent_upscale_models (see models.py).
+    {"url": "https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler.git"},
 
     # Kandinsky ImageSR Video (video/image upscaling). It drives the LVNodes pack
     # "ComfyUI-Kandinsky-ImageSR", which is only published as a folder of the model's

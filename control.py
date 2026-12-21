@@ -1288,11 +1288,20 @@ def pretty_label(raw: str) -> str:
 
 def build_spec(graph, lists):
     fields = []
+    shared: dict = {}  # (title, class_type) -> fields of the first node with that title
     for nid, node in _sorted_nodes(graph):
         title = _title(node)
         if not title.startswith("@"):
             continue
         ct, ins = node.get("class_type", ""), node.get("inputs", {})
+        # Nodes sharing one "@" title and type share its controls (e.g. one aspect ratio
+        # for two passes): the panel writes the value to every node in the group.
+        if (title, ct) in shared:
+            for f in shared[(title, ct)]:
+                if "input" in f and not isinstance(ins.get(f["input"]), (list, dict)):
+                    f.setdefault("also", []).append(nid)
+            continue
+        first_field = len(fields)
         choices = None
         m = TITLE_OPTIONS.match(title[1:])
         if m:  # "@Label [Shown=value|...]" -> dropdown for the node's one setting
@@ -1304,6 +1313,8 @@ def build_spec(graph, lists):
         label = pretty_label(title[1:]) or ct
         low = label.lower()
         scalar_keys = [k for k, v in ins.items() if not isinstance(v, (list, dict))]
+        if choices and len(scalar_keys) != 1:  # several settings: the dropdown sets the one text setting
+            scalar_keys = [k for k in scalar_keys if isinstance(ins[k], str)]
         if choices and len(scalar_keys) == 1:
             key = scalar_keys[0]
             current = str(ins[key])
@@ -1311,6 +1322,7 @@ def build_spec(graph, lists):
                 current = choices[0]["id"]
             fields.append({"node": nid, "input": key, "label": label, "type": "choice",
                            "value": current, "options": choices})
+            shared[(_title(node), ct)] = fields[first_field:]
             continue
         if ct.startswith("Power Lora Loader"):
             rows = [{"key": k, "on": bool(v.get("on")), "lora": v.get("lora", ""),
@@ -1361,6 +1373,7 @@ def build_spec(graph, lists):
                         or "prompt" in low or "negative" in low
                     f.update(type="textarea" if long else "text", value=v)
                 fields.append(f)
+        shared[(_title(node), ct)] = fields[first_field:]
     def natural(f):
         m = re.search(r"(\d+)$", f["label"])
         return ({"video": 0, "image": 1}.get(f["type"], 2), int(m.group(1)) if m else 0, f["label"])
@@ -1422,21 +1435,22 @@ def apply_values(graph, spec, values, size, job_id, rng):
             elif mode == "upload" and SAFE_INPUT.match(str(val.get("id", ""))):
                 uploads.append({"node": f["node"], "input": f["input"], "id": val["id"], "kind": t})
         elif val is not None and "input" in f:
-            old = ins.get(f["input"])
-            try:
-                if isinstance(old, bool):
-                    ins[f["input"]] = bool(val)
-                elif isinstance(old, int):
-                    n = int(float(val))
-                    if f.get("step"):
-                        n = max(f["step"], round(n / f["step"]) * f["step"])
-                    ins[f["input"]] = n
-                elif isinstance(old, float):
-                    ins[f["input"]] = float(val)
-                else:
-                    ins[f["input"]] = str(val)
-            except (TypeError, ValueError):
-                pass
+            for target in [ins] + [g[n]["inputs"] for n in f.get("also", []) if n in g]:
+                old = target.get(f["input"])
+                try:
+                    if isinstance(old, bool):
+                        target[f["input"]] = bool(val)
+                    elif isinstance(old, int):
+                        n = int(float(val))
+                        if f.get("step"):
+                            n = max(f["step"], round(n / f["step"]) * f["step"])
+                        target[f["input"]] = n
+                    elif isinstance(old, float):
+                        target[f["input"]] = float(val)
+                    else:
+                        target[f["input"]] = str(val)
+                except (TypeError, ValueError):
+                    pass
     # randomise untagged literal seeds
     for nid, node in g.items():
         if nid in tagged_seed_nodes:
