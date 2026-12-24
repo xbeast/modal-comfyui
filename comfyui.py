@@ -506,6 +506,10 @@ image = (
     #.uv_pip_install("transformers~=4.42.4") # extra_options="--no-deps --no-build-isolation" # Fix KeyError: 'default' issue on bytedance Lance
     #.uv_pip_install("peft~=0.10.0") # compatible peft version for transformers 4.40–4.42
     .uv_pip_install(["torch~=2.10.0", "torchvision~=0.25.0", "torchaudio~=2.10.0"], extra_options="--extra-index-url https://download.pytorch.org/whl/cu130") # Fix torch version after changed by FA4 / ultralytics
+    # Artfat LLM Prompter needs JamePeng's llama-cpp-python fork (Qwen3.5/3.8 vision handler); this is the
+    # release that pack pins. --no-deps: dependencies come from the llama-cpp-python[server] install above.
+    .run_commands("uv pip install --python $(command -v python) --reinstall --no-deps "
+                  "https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.3-cu130-linux-20261017/llama_cpp_python-0.4.3+cu130-cp312-cp312-linux_x86_64.whl")
 )
 
 # The active list belongs to the destination. Editing a draft on the source

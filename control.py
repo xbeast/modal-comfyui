@@ -1256,8 +1256,8 @@ def latent_presets(graph):
 
 
 SEED_KEYS = ("seed", "noise_seed")
-HEAVY_PREFIXES = ("MiniMaxH3",)  # workflows that need a 48 GB+ GPU
-SIZE_STEP_PREFIXES = ("MiniMaxH3",)  # width/height must be multiples of 32
+HEAVY_PREFIXES = ("MiniMaxH3", "H3ImageVirtualVision")  # workflows that need a 48 GB+ GPU
+SIZE_STEP_PREFIXES = ("MiniMaxH3", "H3ImageVirtualVision")  # width/height must be multiples of 32
 INPUT_EXTS = {"image": (".png", ".jpg", ".jpeg", ".webp"),
               "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a"),
               "video": (".mp4", ".mov", ".webm", ".mkv", ".m4v")}
@@ -1324,7 +1324,7 @@ def build_spec(graph, lists):
                            "value": current, "options": choices})
             shared[(_title(node), ct)] = fields[first_field:]
             continue
-        if ct.startswith("Power Lora Loader"):
+        if ct.startswith(("Power Lora Loader", "H3PowerLoraStack")):
             rows = [{"key": k, "on": bool(v.get("on")), "lora": v.get("lora", ""),
                      "strength": v.get("strength", 1)}
                     for k, v in ins.items() if k.startswith("lora_") and isinstance(v, dict)]

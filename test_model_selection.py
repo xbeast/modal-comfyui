@@ -50,9 +50,15 @@ class ModelSelectionTests(unittest.TestCase):
             result = catalog(entries, flows, root)
         self.assertEqual(len(entries), len({m["id"] for m in result["models"]}))
         self.assertEqual(set(flows), set(result["workflows"]))
-        # The only workflow uses every listed model.
-        ids = result["workflows"]["MiniMax H3 Ref2Video 2-Pass"]
-        self.assertEqual({local_name(m) for m in select(entries, ids)}, {local_name(m) for m in entries})
+        # Every listed model is used by a panel workflow, except LoRA-stack rows and the
+        # files only the ComfyUI version of Simple H3 Image uses.
+        ids = result["workflows"]["Simple H3 Image"]
+        self.assertEqual({local_name(m) for m in select(entries, ids)}, {
+            "minimax_h3_image_pruned_int8_convrot.safetensors", "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+            "minimax_h3_lynnreal_light_vae_int8_convrot.safetensors"})
+        used = {i for v in result["workflows"].values() for i in v}
+        unused = [m for m in result["models"] if m["id"] not in used]
+        self.assertLessEqual({m["folder"] for m in unused}, {"loras", "LLM", "SEEDVR2"})
 
     def test_cache_layouts(self):
         e = {"repo_id": "a/b", "filename": "vae/x.bin", "model_dir": "vae"}

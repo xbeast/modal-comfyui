@@ -1,0 +1,226 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "@Model"
+    },
+    "inputs": {
+      "unet_name": "minimax_h3_image_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoaderGGUF",
+    "_meta": {
+      "title": "Load text encoder (GGUF)"
+    },
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+      "type": "minimax"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    },
+    "inputs": {
+      "vae_name": "minimax_h3_lynnreal_light_vae_int8_convrot.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "H3PowerLoraStack",
+    "_meta": {
+      "title": "@Loras"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "quantized_layers": "auto",
+      "adaln_port": "auto",
+      "lora_1": {
+        "on": false,
+        "lora": "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "strength": 0.4
+      },
+      "lora_2": {
+        "on": false,
+        "lora": "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "strength": 0.4
+      },
+      "lora_3": {
+        "on": false,
+        "lora": "cndamiph_Candid_Amateur_iPhone_H3Image_v1.safetensors",
+        "strength": 0.7
+      }
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "@Prompt"
+    },
+    "inputs": {
+      "value": "A close-up amateur iPhone selfie portrait of a 23-year-old woman, framed from the top of her head to just below her collarbones, her face filling most of the frame. She sits slightly left of centre, shoulders turned a little to the right, head tilted toward the camera, looking straight into the lens with a soft, relaxed half-smile and lips gently closed. Long dark brown hair falls loose over one shoulder, a few flyaway strands catch the light along her temple. Light natural makeup: thin eyeliner, soft brown brows, nude lips with a little shine, tiny gold stud earrings. She wears a plain white ribbed tank top with thin straps. Soft overcast daylight from a large window on the left lights her face evenly, a gentle shadow on the right cheek and under the jaw. Behind her is a blurred bright bedroom wall with a hint of a plant in the far right corner. Realistic young smooth skin with slight phone-camera noise in the shadows, natural colour, shot handheld at arm's length on a phone front camera, sharp focus on the eyes."
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveString",
+    "_meta": {
+      "title": "@Steps [6 (no turbo LoRA)=1, 0.9675, 0.8875, 0.75, 0.5328, 0.232, 0|4 (Fusion 4-step LoRA)=1, 0.923077, 0.571429, 0.333333, 0|8 (Fusion 8-step LoRA)=1, 0.984753, 0.967905, 0.951688, 0.925372, 0.881923, 0.810083, 0.528718, 0]"
+    },
+    "inputs": {
+      "value": "1, 0.9675, 0.8875, 0.75, 0.5328, 0.232, 0"
+    }
+  },
+  "7": {
+    "class_type": "ArtfatH3SigmasLite",
+    "_meta": {
+      "title": "Sigmas and sampler"
+    },
+    "inputs": {
+      "model_type": "H3-Image",
+      "steps": "manual",
+      "sigmas": [
+        "6",
+        0
+      ],
+      "sampler": "euler_ancestral",
+      "texture_from": 0.55,
+      "eta": 0.65,
+      "detail": 0.1
+    }
+  },
+  "8": {
+    "class_type": "H3ImageVirtualVisionConditioning",
+    "_meta": {
+      "title": "@Size"
+    },
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "prompt": [
+        "5",
+        0
+      ],
+      "width": 3008,
+      "height": 4000,
+      "images.image_0": [
+        "31",
+        0
+      ],
+      "images.image_1": [
+        "32",
+        0
+      ]
+    }
+  },
+  "9": {
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "@Seed"
+    },
+    "inputs": {
+      "noise_seed": 126340500355235
+    }
+  },
+  "10": {
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guider"
+    },
+    "inputs": {
+      "model": [
+        "4",
+        0
+      ],
+      "conditioning": [
+        "8",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sampler"
+    },
+    "inputs": {
+      "noise": [
+        "9",
+        0
+      ],
+      "guider": [
+        "10",
+        0
+      ],
+      "sampler": [
+        "7",
+        1
+      ],
+      "sigmas": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "8",
+        1
+      ]
+    }
+  },
+  "12": {
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    },
+    "inputs": {
+      "samples": [
+        "11",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    },
+    "inputs": {
+      "filename_prefix": "simple-h3-image",
+      "images": [
+        "12",
+        0
+      ]
+    }
+  },
+  "31": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture1"
+    },
+    "inputs": {
+      "image": ""
+    }
+  },
+  "32": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "@Picture2"
+    },
+    "inputs": {
+      "image": ""
+    }
+  }
+}
